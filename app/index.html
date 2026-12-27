@@ -1043,13 +1043,18 @@ function doubleCount(rootName, q) {
   }));
   return n;
 }
-function bestRootSpelling(name, q) {
+/* sui gradi della tonalita' il nome segue la tonalita' (in Mi il VI e' Do#, mai Reb); altrove vince la scrittura con meno doppie alterazioni */
+function bestRootSpelling(name, q, key, deg) {
+  if (key && deg === 6 && (q === 'm7b5' || q === 'dim7')) {
+    const l = (LETTERS.indexOf(key.n[0]) + 3) % 7, a = accOf(l, (key.pc + 6) % 12); if (Math.abs(a) <= 1 && !(a === 1 && (l === 2 || l === 6)) && !(a === -1 && (l === 0 || l === 3))) return LETTERS[l] + (a === 1 ? '#' : a === -1 ? 'b' : '');
+  }
   const alt = ENH[name];
+  if (key && alt && [0, 2, 3, 4, 5, 7, 8, 9, 10, 11].includes(deg) && ((key.t === 'sharp' && name[1] === '#' && !/^(maj|6)/.test(q)) || (key.t === 'flat' && name[1] === 'b'))) return name;
   if (!alt) return name;
   return doubleCount(alt, q) < doubleCount(name, q) ? alt : name;
 }
 function symOf(key, deg, q) {
-  const rn = bestRootSpelling(rootNameFor(key, deg), q);
+  const rn = bestRootSpelling(rootNameFor(key, deg), q, key, deg);
   return rn[0] + accSym(parseName(rn).acc) + Q[q].sym;
 }
 
@@ -1831,7 +1836,7 @@ function finalize(spec, o) {
   chords.forEach((c, i) => {
     const n = chords[(i + 1) % chords.length];
     c.toMinor = isMinQ(n.q) && n.q !== 'dim7' && resolves5(c, n);
-    c.rootName = bestRootSpelling(rootNameFor(key, c.deg), c.q);
+    c.rootName = bestRootSpelling(rootNameFor(key, c.deg), c.q, key, c.deg);
     const rp = parseName(c.rootName);
     c.rootPc = mod(NATPC[rp.letter] + rp.acc, 12);
     c.rootLabel = c.rootName[0] + accSym(rp.acc);
@@ -2244,6 +2249,54 @@ const IIV_LONG = [
 ];
 const SHARP_SP = [[0, 0], [0, 1], [1, 0], [1, 1], [2, 0], [3, 0], [3, 1], [4, 0], [4, 1], [5, 0], [5, 1], [6, 0]];
 const FLAT_SP = [[0, 0], [1, -1], [1, 0], [2, -1], [2, 0], [3, 0], [4, -1], [4, 0], [5, -1], [5, 0], [6, -1], [6, 0]];
+
+/* ---------- nome delle note di un assolo: una regola sola per spartito, analisi ed esportazione ----------
+   1. le note dell'accordo e della sua scala si scrivono con il loro grado (su D7 la terza e' Fa diesis anche in Si bemolle);
+   2. sulle dominanti b9 e b13 restano bemolli, perche' sono quei gradi;
+   3. tutti gli altri cromatismi seguono la tonalita': diesis in Sol Re La Mi Si, bemolli in Fa Sib Mib Lab Reb. La direzione non conta.
+   c = { rootName, rootPc, q, scale }, key = { n, mode } oppure niente (file importati) */
+const SP_FAM = { maj7: 'maj', maj9: 'maj', '6': 'maj', 'maj7#11': 'maj', m7: 'min', m9: 'min', m11: 'min', m6: 'min', mMaj7: 'min', m7b5: 'hd', dim7: 'dim' };
+const SP_LET = { maj: { 0: 0, 2: 1, 4: 2, 5: 3, 7: 4, 9: 5, 11: 6 }, min: { 0: 0, 2: 1, 3: 2, 5: 3, 7: 4, 9: 5, 10: 6 }, dom: { 0: 0, 1: 1, 2: 1, 4: 2, 5: 3, 7: 4, 8: 5, 9: 5, 10: 6 }, hd: { 0: 0, 1: 1, 2: 1, 3: 2, 5: 3, 6: 4, 8: 5, 10: 6 }, dim: { 0: 0, 2: 1, 3: 2, 5: 3, 6: 4, 9: 6 } };
+function spellRoot(c) { const s = String(c.rootName || '').replace('\u266F', '#').replace('\u266D', 'b'); return s ? parseName(s) : { letter: FLAT_SP[c.rootPc % 12][0], acc: FLAT_SP[c.rootPc % 12][1] }; }
+/* segno della tonalita' maggiore con quella tonica: +1 diesis, -1 bemolli, 0 Do; con Fa#/Solb decide il nome */
+function spSign(pc, name) { pc = ((pc % 12) + 12) % 12; return pc === 0 ? 0 : [7, 2, 9, 4, 11].includes(pc) ? 1 : pc === 6 ? (/#|\u266F/.test(name || '') ? 1 : -1) : -1; }
+/* tonalita' di ogni accordo: quella del brano, oppure quella locale quando due o piu' accordi vicini vanno verso un altro centro */
+function spellKeys(chords, key) {
+  const n = chords.length, par = chords.map((c, i) => {
+    const f = SP_FAM[c.q] || 'dom', nx = chords[(i + 1) % n], pv = chords[(i + n - 1) % n], r = c.rootPc;
+    const minAt = x => x && ((SP_FAM[x.q] || 'dom') === 'min');
+    if (f === 'maj') return c.q === 'maj7#11' ? r + 7 : r;
+    if (f === 'min') return c.q === 'm6' || c.q === 'mMaj7' || (n > 1 && (SP_FAM[pv.q] || 'dom') === 'dom' && (pv.rootPc + 5) % 12 === r % 12) ? r + 3 : r + 10;
+    if (f === 'dom') return minAt(nx) && (r + 5) % 12 === nx.rootPc % 12 ? r + 8 : r + 5;
+    return r + 1;
+  }).map(x => ((x % 12) + 12) % 12);
+  let home;
+  if (key && key.n) { const kr = parseName(key.n), kp = (NAT_PC[kr.letter] + kr.acc + 12) % 12; home = { pc: (kp + (key.mode === 'minor' ? 3 : 0)) % 12, name: key.n }; }
+  else { const cnt = {}; par.forEach(x => { cnt[x] = (cnt[x] || 0) + 1; }); const best = +Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a])[0]; home = { pc: best, name: chords.some(c => /#|\u266F/.test(c.rootName || '')) ? '#' : '' }; }
+  const hs = spSign(home.pc, home.name);
+  return par.map((x, i) => {
+    if (x === home.pc || spSign(x) === 0) return hs;
+    const near = (i && par[i - 1] === x) || (i + 1 < n && par[i + 1] === x);
+    return near ? spSign(x, chords[i].rootName) : hs;
+  });
+}
+function spellOne(m, c, sign) {
+  const pc = ((m % 12) + 12) % 12, tab = s => ({ letter: (s > 0 ? SHARP_SP : FLAT_SP)[pc][0], acc: (s > 0 ? SHARP_SP : FLAT_SP)[pc][1] });
+  if (!c) return tab(sign);
+  const r = spellRoot(c), d = (pc - c.rootPc % 12 + 12) % 12, fam = SP_FAM[c.q] || 'dom'; let o = SP_LET[fam][d];
+  if (d === 6 && (c.q === '7#11' || c.q === 'maj7#11' || (fam === 'maj' && !sign) || /lidia/.test(c.scale || ''))) o = 3;
+  if (d === 11 && fam === 'min' && (c.q === 'mMaj7' || c.q === 'm6')) o = 6;
+  if (o === undefined) return tab(sign);
+  const l = (r.letter + o) % 7, a = ((pc - NAT_PC[l] + 18) % 12) - 6, odd = (a === 1 && (l === 2 || l === 6)) || (a === -1 && (l === 0 || l === 3));   /* Mi#, Si#, Dob, Fab */
+  if (Math.abs(a) > 1 || (odd && !(r.acc === a && Q[c.q] && Q[c.q].bass.includes(d)))) return tab(a);
+  return { letter: l, acc: a };
+}
+/* riscrive i nomi delle note di un assolo gia' pronto; le altezze non cambiano */
+function spellNotes(notes, prog, shift) {
+  const chords = prog.chords, ks = spellKeys(chords, prog.key ? { n: prog.key.n, mode: prog.mode } : null), sh = shift || 0;
+  notes.forEach(n => { const k = n.pci != null ? n.pci : n.ci, s = spellOne(n.midi + sh, chords[k] || chords[0], ks[k] || 0); n.letter = s.letter; n.acc = s.acc; n.octave = (n.midi + sh - NAT_PC[s.letter] - s.acc) / 12 - 1; });
+  return notes;
+}
 const SOLO_ALLOWED = [8, 6, 4, 3, 2, 1];
 
 /* pentatoniche (cap. 9): sui maggiori quella sulla quinta (o sulla fondamentale), sui minori quella sulla quarta, sulle dominanti quella sulla fondamentale */
@@ -2778,18 +2831,10 @@ function makeSolo(prog, seed, styleId, tune, plan) {
   /* scrittura delle note e velocità */
   const notes = evs.map((ev, k) => {
     const inf = info[ev.pci], nx = evs[k + 1], m = ev.midi, pc = m % 12;
-    let sp = null; const ix = inf.sc.pcs.indexOf(pc), bx = (phKind[ev.ph] === 'blues' && inf.blues) ? inf.blues.pcs.indexOf(pc) : -1;
-    if (bx >= 0 && !(ix >= 0 && inf.sc.sp[ix].acc === 0 && false)) sp = inf.blues.sp[bx];
-    else if (ix >= 0) sp = inf.sc.sp[ix];
-    else {
-      const adj = nx && Math.abs(nx.e - ev.e - ev.len) < 1e-6 ? nx.midi - m : 0;
-      const tbl = adj === 1 ? SHARP_SP : adj === -1 ? FLAT_SP : inf.flat ? FLAT_SP : SHARP_SP;
-      sp = { letter: tbl[pc][0], acc: tbl[pc][1] };
-    }
-    const octave = (m - NAT_PC[sp.letter] - sp.acc) / 12 - 1;
     const v = Math.round(82 + (ev.kind === 'strong' ? 8 : ev.kind === 'approach' ? -8 : 0) + (rnd() * 8 - 4) - (ev.runEnd ? 6 : 0) - (ev.orn ? 5 : 0) + (arc ? (lev(ev.e) - 0.55) * 20 + (ev === top ? 6 : 0) : 0));
-    return { e: ev.e, len: ev.len, t: ev.e / 2, d: ev.len / 2, midi: m, letter: sp.letter, acc: sp.acc, octave, ci: ev.ci, deg: ((pc - info[ev.tie ? ev.pci : ev.ci].root) + 12) % 12, pci: ev.pci, kind: ev.kind, v, end: ev.runEnd, fin: !!ev.fin, lick: !!ev.licked, mot: !!ev.motSet, com: !!comSet[ev.ph] && !ev.fin, tie: !!ev.tie, tri: ev.tri || 0 };
+    return { e: ev.e, len: ev.len, t: ev.e / 2, d: ev.len / 2, midi: m, letter: 0, acc: 0, octave: 0, ci: ev.ci, deg: ((pc - info[ev.tie ? ev.pci : ev.ci].root) + 12) % 12, pci: ev.pci, kind: ev.kind, v, end: ev.runEnd, fin: !!ev.fin, lick: !!ev.licked, mot: !!ev.motSet, com: !!comSet[ev.ph] && !ev.fin, tie: !!ev.tie, tri: ev.tri || 0 };
   });
+  spellNotes(notes, prog);
   return { seed, style: styleId, key: soloKey(prog), E, nb, nLick, notes, phrases: phrases.map((x, i) => Object.assign({ b: x.b, L: x.L }, placed[i] ? { m: motSrc[i] } : null, comSet[i] ? { com: comSet[i] } : null)), plan: MOT ? { phrases: phrases.map(x => ({ b: x.b, L: x.L })), motSrc } : null };
 }
 
@@ -2854,6 +2899,7 @@ function soloWithPatches(prog, seed, styleId, patches, tune, N) {
     if (c < N - 1) delete m.fin;
     out.push(m);
   }));
+  spellNotes(out, prog);
   return Object.assign({}, base, { notes: out, N, nbOne: nb, nb: nb * N });
 }
 function soloEvents(solo, prog, from, to) {
@@ -3225,14 +3271,14 @@ function makePhraseSolo(prog, seed, styleId, tune) {
   const top = Math.max(...notes.map(x => x.midi));
   const out = notes.map((x, k) => {
     const nx = notes[k + 1], inf = info[x.pci], m = x.midi, pc = m % 12, ix = inf.sc.pcs.indexOf(pc), adj = nx && Math.abs(nx.e - x.e - x.len) < 1e-6 ? nx.midi - m : 0;
-    let sp; if (ix >= 0) sp = inf.sc.sp[ix]; else { const tb = adj === 1 ? SHARP_SP : adj === -1 ? FLAT_SP : inf.flat ? FLAT_SP : SHARP_SP; sp = { letter: tb[pc][0], acc: tb[pc][1] }; }
     const end = !nx || nx.e - x.e - x.len > 1e-6, pv = notes[k - 1], peak = pv && nx && m > pv.midi && m >= nx.midi, sync = x.e % 2 === 1 && x.len >= 2;
     /* tocco: accenti sulla cima e sulle sincopi, note di passaggio piu' leggere */
     const v = Math.round(80 + (lev(x.e) - 0.5) * 20 + (peak ? 7 : 0) + (sync ? 8 : 0) + (x.role === 'G' ? 3 : 0) - (x.role === 'c' ? 9 : 0) - (x.tri > 1 ? 5 : 0) - (x.role === '' && x.e % 2 === 1 && x.len < 2 ? 4 : 0) + (m === top ? 4 : 0) + rnd() * 6 - 3);
     const tie = Math.floor(x.e / E) !== Math.floor((x.e + x.len - 0.1) / E) || (x.tie && x.len > 1);
-    return { e: x.e, len: x.len, t: x.e / 2, d: x.len / 2, midi: m, letter: sp.letter, acc: sp.acc, octave: (m - NAT_PC[sp.letter] - sp.acc) / 12 - 1, ci: x.ci, deg: ((pc - inf.root) + 12) % 12, pci: x.pci, kind: inf.ct.includes(pc) && x.role ? 'strong' : x.role === 'c' ? 'approach' : 'soft', v, end, fin: !!x.fin, lick: false, mot: x.w === 0.95, com: false, tie, tri: x.tri, tp: v8 ? x.tp : undefined };
+    return { e: x.e, len: x.len, t: x.e / 2, d: x.len / 2, midi: m, letter: 0, acc: 0, octave: 0, ci: x.ci, deg: ((pc - inf.root) + 12) % 12, pci: x.pci, kind: inf.ct.includes(pc) && x.role ? 'strong' : x.role === 'c' ? 'approach' : 'soft', v, end, fin: !!x.fin, lick: false, mot: x.w === 0.95, com: false, tie, tri: x.tri, tp: v8 ? x.tp : undefined };
   });
   const phrases = []; for (let b = 0; b < nb; b += 2) phrases.push({ b, L: Math.min(2, nb - b) });
+  spellNotes(out, prog);
   return { seed, style: styleId, key: soloKey(prog), E, nb, nLick: 0, notes: out, phrases, plan: null, theme: v8 && first.real ? { at: first.real.at, ns: first.real.ns.map(x => ({ e: x.e, len: x.len, tri: x.tri, role: x.role, step: x.step, tp: x.tp, bl: x.bl, midi: x.midi })) } : null };
 }
 /* ---------- modo di suonare (v114): come si esegue l'assolo e come reagisce la base. Non cambia le note scritte ---------- */
@@ -3482,12 +3528,12 @@ function soloFromRec(prog, rec, N) {
   const notes = src.map((x, k) => {
     const p = x.e % one, nx = src[k + 1]; let ci = 0; cs.forEach((s, i) => { if (s <= p + 1e-6) ci = i; });
     const nc = ci + 1 < chords.length ? ci + 1 : 0, dist = (ci + 1 < chords.length ? cs[ci + 1] : one) - p, pci = x.len > dist + 1e-6 && dist <= 1 + 1e-6 ? nc : ci, inf = info[pci], m = x.midi, pc = m % 12, ix = inf.sc.pcs.indexOf(pc), adj = nx && Math.abs(nx.e - x.e - x.len) < 1e-3 ? nx.midi - m : 0;
-    let sp; if (ix >= 0) sp = inf.sc.sp[ix]; else { const tb = adj === 1 ? SHARP_SP : adj === -1 ? FLAT_SP : inf.flat ? FLAT_SP : SHARP_SP; sp = { letter: tb[pc][0], acc: tb[pc][1] }; }
     const tie = Math.floor(x.e / E + 1e-6) !== Math.floor((x.e + x.len - 0.1) / E);
-    return { e: x.e, len: x.len, t: x.e / 2, d: x.len / 2, midi: m, letter: sp.letter, acc: sp.acc, octave: (m - NAT_PC[sp.letter] - sp.acc) / 12 - 1, ci, pci, deg: ((pc - inf.root) + 12) % 12, kind: inf.ct.includes(pc) ? 'strong' : ix >= 0 ? 'soft' : 'approach', v: x.v, end: !nx || nx.e - x.e - x.len > 1e-3, fin: false, lick: false, mot: false, com: false, tie, tri: x.tri };
+    return { e: x.e, len: x.len, t: x.e / 2, d: x.len / 2, midi: m, letter: 0, acc: 0, octave: 0, ci, pci, deg: ((pc - inf.root) + 12) % 12, kind: inf.ct.includes(pc) ? 'strong' : ix >= 0 ? 'soft' : 'approach', v: x.v, end: !nx || nx.e - x.e - x.len > 1e-3, fin: false, lick: false, mot: false, com: false, tie, tri: x.tri };
   });
   if (notes.length) notes[notes.length - 1].fin = true;
   const phrases = []; for (let b = 0; b < nb; b += 2) phrases.push({ b, L: Math.min(2, nb - b) });
+  spellNotes(notes, prog);
   return { seed: 1, style: 'mio', key: soloKey(prog), E, nb: nb * N, nbOne: nb, N, nLick: 0, notes, phrases, plan: null, rec: true };
 }
 const recPack = notes => notes.map(n => [Math.round(n.e * 6), Math.max(1, Math.round(n.len * 6)), n.midi, n.v, n.tri || 0]);
@@ -3615,18 +3661,22 @@ function analyzeSolo(model) {
       let c = null; chs.forEach(h => { if (h.t <= n.t + 0.01) c = h; });
       if (n.tie) { const nb = n.t + 0.5 >= bpb - 0.01 ? (model.bars[bi + 1] ? model.bars[bi + 1].chords.slice().sort((x, y) => x.t - y.t)[0] : null) : chs.filter(h => h.t <= n.t + 0.51).slice(-1)[0]; if (nb) c = nb; }   /* anticipo legato: vale l'accordo che arriva */
       if (!c) c = lastCh; if (!c && chs.length) c = chs[0];
-      all.push({ bar: bi, t: n.t, d: n.d, m: n.midi, ch: c });
+      all.push({ bar: bi, t: n.t, d: n.d, m: n.midi, ch: c, sp: n.sp });
     });
     if (chs.length) lastCh = chs[chs.length - 1];
   });
+  /* nomi: quelli scritti sullo spartito; se mancano, la stessa regola usata per scriverlo */
+  const chL = [], ofC = c => ({ rootName: c.name, rootPc: ((c.pc % 12) + 12) % 12, q: c.q }); model.bars.forEach(b => b.chords.slice().sort((x, y) => x.t - y.t).forEach(c => chL.push(c)));
+  const kS = chL.length ? spellKeys(chL.map(ofC), null) : [], spN = s => LETTERS[s.letter] + accSym(s.acc), nameAt = (m, c) => (c ? spN(spellOne(m, ofC(c), kS[chL.indexOf(c)] || 0)) : nm(m));
   const strong = t => { const r = Math.round(t); return Math.abs(t - r) < 0.02 && (bpb === 4 ? r % 2 === 0 : r === 0); };
   all.forEach((n, i) => {
     const c = n.ch, prev = all[i - 1], next = all[i + 1];
     const adjP = prev && ((prev.bar * bpb + prev.t + prev.d) >= (n.bar * bpb + n.t) - 0.99), adjN = next && ((next.bar * bpb + next.t) <= (n.bar * bpb + n.t + n.d) + 0.99);
-    n.name = nm(n.m); n.strong = strong(n.t);
+    n.name = n.sp ? spN(n.sp) : nameAt(n.m, c); n.strong = strong(n.t);
     if (!c) { n.k = 'out'; n.lab = ''; return; }
     const fam = AN_FAM[c.q] || 'dom', pcd = ((n.m - c.pc) % 12 + 12) % 12, ct = Q[c.q] ? Q[c.q].bass : [0, 4, 7, 10], sc = AN_SCALE[c.q] || AN_SCALE['7'];
     n.lab = AN_DEG[fam][pcd]; n.pcd = pcd;
+    { const rl = spellRoot(ofC(c)).letter, nl = 'CDEFGAB'.indexOf(n.name[0]), o = (nl - rl + 7) % 7; if (pcd === 6 && o === 4 && fam !== 'hd') n.lab = '\u266D5'; else if (pcd === 6 && o === 3 && fam !== 'hd') n.lab = '\u266F11'; else if (fam === 'maj' && pcd === 3 && o === 2) n.lab = '\u266D3'; else if (fam === 'maj' && pcd === 8 && o === 5) n.lab = '\u266D13'; else if (pcd === 1 && o === 0) n.lab = '\u266F1'; }
     const inSc = sc.includes(pcd);
     const pr = adjP ? prev.m : null, nx = adjN ? next.m : null;
     if (ct.includes(pcd)) { n.k = 'ct'; return; }
@@ -3654,7 +3704,7 @@ function analyzeSolo(model) {
   const covered = dur.reduce((a, b) => a + b, 0), totalT = model.bars.length * bpb;
   S.rest = Math.max(0, 1 - covered / totalT); S.density = N / model.bars.length;
   const lo = Math.min(...all.map(n => n.m)), hi = Math.max(...all.map(n => n.m));
-  S.lo = lo; S.hi = hi; S.loName = nm(lo); S.hiName = nm(hi);
+  S.lo = lo; S.hi = hi; S.loName = all.find(n => n.m === lo).name; S.hiName = all.find(n => n.m === hi).name;
   let step = 0, third = 0, leap = 0, big = 0, nI = 0, dirCh = 0, lastDir = 0;
   const seq = []; /* legami melodici contigui */
   for (let i = 1; i < N; i++) {
@@ -3718,7 +3768,7 @@ function analyzeSolo(model) {
     hd: [['locria', [0, 1, 3, 5, 6, 8, 10]], ['locria \u266F2', [0, 2, 3, 5, 6, 8, 10]]]
   };
   const famOf = c => AN_FAM[c.q] || 'dom';
-  const ORD = ['1', '\u266D9', '9', '\u266D3', '\u266F9', '3', '11', '\u266D5', '\u266F11', '5', '\u266F5', '\u266D13', '6', '13', '\u266D7', '7'];
+  const ORD = ['1', '\u266F1', '\u266D9', '9', '\u266D3', '\u266F9', '3', '11', '\u266D5', '\u266F11', '5', '\u266F5', '\u266D13', '6', '13', '\u266D7', '7'];
   const uniq = a => [...new Set(a)].sort((x, y) => ORD.indexOf(x) - ORD.indexOf(y));
   const gap = (a, b) => (b.bar * bpb + b.t) - (a.bar * bpb + a.t + a.d);
   const chId = new Map(); const segs = [];
@@ -3778,7 +3828,7 @@ function analyzeSolo(model) {
     if ((fam === 'maj' || fam === 'min' || fam === 'dom') && ns.length >= 4) {
       const third = fam === 'min' ? 3 : 4, up = [third, 7, fam === 'dom' || fam === 'min' ? 10 : 11, 2];
       const okSet = [...dset].every(p => up.includes(p)) && dset.size >= 3;
-      if (okSet) lines.push('Suona 3\u20135\u20137\u20139: \u00E8 l\u2019arpeggio di ' + nm(sg.ch.pc + third) + (fam === 'maj' ? 'm7' : fam === 'min' ? 'maj7' : 'm7\u266D5') + ' costruito sul 3\u00B0 grado dell\u2019accordo.');
+      if (okSet) lines.push('Suona 3\u20135\u20137\u20139: \u00E8 l\u2019arpeggio di ' + nameAt(sg.ch.pc + third, sg.ch) + (fam === 'maj' ? 'm7' : fam === 'min' ? 'maj7' : 'm7\u266D5') + ' costruito sul 3\u00B0 grado dell\u2019accordo.');
     }
     /* collegamento con l'accordo seguente */
     const nx = all[sg.notes[sg.notes.length - 1] + 1];
@@ -5528,14 +5578,7 @@ function soloRowSVG(solo, prog, b0, b1, showDeg) {
 }
 /* assolo scritto per uno strumento traspositore: stesse note che si sentono, ma scritte spostate e riscritte con le alterazioni della nuova tonalit\u00E0 */
 function writtenSolo(so, sprog, shift) {
-  const notes = so.notes.map(n => {
-    const wm = n.midi + shift, pc = wm % 12, ch = sprog.chords[n.pci != null ? n.pci : n.ci] || sprog.chords[0];
-    const sc = scaleList(ch)[0]; let sp = null;
-    if (sc) { const i = sc.pcs.indexOf(pc); if (i >= 0) sp = sc.sp[i]; }
-    if (!sp) { const t = (ch.useSharps ? SHARP_SP : FLAT_SP)[pc]; sp = { letter: t[0], acc: t[1] }; }
-    return Object.assign({}, n, { letter: sp.letter, acc: sp.acc, octave: (wm - NAT_PC[sp.letter] - sp.acc) / 12 - 1 });
-  });
-  return Object.assign({}, so, { notes });
+  return Object.assign({}, so, { notes: spellNotes(so.notes.map(n => Object.assign({}, n)), sprog, shift) });
 }
 function renderSolo() {
   const box = $('solostaff'), msg = $('solomsg');
@@ -6012,7 +6055,7 @@ function anModelFromSolo(wr) {
     pr.chords.forEach(c => { if (Math.floor(c.start / pr.bpb + 1e-6) === bb) ch.push({ t: c.start - bb * pr.bpb, pc: c.rootPc, q: c.q, name: c.rootName }); });
     bars.push({ chords: ch, notes: [] });
   }
-  so.notes.forEach(n => { const b = Math.floor(n.e / E); if (bars[b]) bars[b].notes.push({ t: (n.e - b * E) / 2, d: n.len / 2, midi: n.midi + (wr || 0), tie: n.tie }); });
+  (wr ? writtenSolo(so, pr, wr) : so).notes.forEach(n => { const b = Math.floor(n.e / E); if (bars[b]) bars[b].notes.push({ sp: { letter: n.letter, acc: n.acc }, t: (n.e - b * E) / 2, d: n.len / 2, midi: n.midi + (wr || 0), tie: n.tie }); });
   return { bpb: pr.bpb, bars };
 }
 /* sigle d'accordo scritte come testo libero (per esempio con Ctrl+T in MuseScore) */
@@ -6068,7 +6111,7 @@ function mxWalk(part) {
             const midi = (oc + 1) * 12 + { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }[step] + (al ? Math.round(+al.textContent) : 0);
             const tieStop = [...el.querySelectorAll(':scope > tie')].some(x => x.getAttribute('type') === 'stop');
             if (tieStop && last && Math.abs(last.t + last.d - t / dv) < 0.02) last.d += dur / dv;
-            else { last = { t: t / dv, d: dur / dv, midi }; notes.push(last); }
+            else { last = { t: t / dv, d: dur / dv, midi, sp: { letter: LETTERS.indexOf(step), acc: al ? Math.round(+al.textContent) : 0 } }; notes.push(last); }
           }
           t += dur;
         }
@@ -6094,7 +6137,7 @@ function anModelFromXml(text, shift) {
   const bars = mel.map((m, i) => {
     const sh = (i === 0 && m.implicit && m.len < bpb - 0.01) ? bpb - m.len : 0;
     const hm = har[i] ? { chords: fromText ? har[i].tchords : har[i].chords } : { chords: [] };
-    return { notes: m.notes.map(n => ({ t: n.t + sh, d: n.d, midi: n.midi + shift })), chords: hm.chords.map(c => ({ t: c.t + sh, pc: c.pc, q: c.q, name: c.name })) };
+    return { notes: m.notes.map(n => ({ t: n.t + sh, d: n.d, midi: n.midi + shift, sp: shift ? null : n.sp })), chords: hm.chords.map(c => ({ t: c.t + sh, pc: c.pc, q: c.q, name: c.name })) };
   });
   const t = doc.querySelector('work-title, movement-title');
   return { model: { bpb, bars }, fromText, title: t ? t.textContent.trim().slice(0, 60) : '' };
@@ -6194,7 +6237,8 @@ function fShow() {
     const row = document.createElement('div'); row.className = 'frow'; row.dataset.k = k;
     const h = document.createElement('div'); h.className = 'fkey'; h.textContent = fSpell(K.base + s, sharp) + '  \u00B7  ' + K.chords.map(c => fSpell(c.pc + s, sharp) + (Q[c.q] ? Q[c.q].sym : '')).join('  ');
     const r = document.createElement('div'); r.className = 'anrow';
-    K.notes.forEach(n => { const c = document.createElement('span'); c.className = 'anc'; c.textContent = fSpell(n.m + s, sharp); r.appendChild(c); });
+    const cs = K.chords.map(c => ({ rootPc: ((c.pc + s) % 12 + 12) % 12, rootName: fSpell(c.pc + s, sharp), q: c.q, t: c.t })), sg = cs.length ? spellKeys(cs, null) : [];
+    K.notes.forEach(n => { const c = document.createElement('span'); c.className = 'anc'; let k = -1; cs.forEach((x, i) => { if (x.t <= n.t + 0.01) k = i; }); const sp = k < 0 ? null : spellOne(n.m + s, cs[k], sg[k]); c.textContent = sp ? LETTERS[sp.letter] + accSym(sp.acc) : fSpell(n.m + s, sharp); r.appendChild(c); });
     row.appendChild(h); row.appendChild(r); tab.appendChild(row);
   });
 }
