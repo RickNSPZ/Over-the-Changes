@@ -488,6 +488,7 @@ details.opt>summary{min-height:44px}details.opt[open]{padding-bottom:12px}detail
 .kbw.bs{background:#a9bdf0;color:#0f1c44}.kbk.bs{background:#4a68bd;border-color:#2c4388}
 .kbleg{position:absolute;right:8px;top:-24px;height:24px;display:flex;gap:10px;align-items:center;padding:0 10px;font-size:.78rem;color:var(--muted);background:var(--panel);border:1px solid var(--rule);border-bottom:0;border-radius:10px 10px 0 0}.kbleg i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:4px}
 .kbw.so{background:#f0b455;color:#241500}.kbk.so{background:#e09a2c;border-color:#8a5200;color:#241500}
+.kbw.sp{box-shadow:inset 0 -5px 0 #2f9aa3}.kbk.sp{box-shadow:inset 0 -5px 0 #5bbcc2}
 body.kbon{padding-bottom:150px}
 @media(max-width:559px){.kbdock{--kh:92px}.kbb .tx{display:none}.kbb{padding:0 10px!important}}
 @media(max-width:430px){.pill output{max-width:3ch;overflow:hidden;white-space:nowrap}}
@@ -6774,7 +6775,7 @@ progress(-2);
 /* ---------- tastiera a scomparsa in fondo alla schermata ----------
    Mostra le note come sono scritte nella pagina (anche per gli strumenti traspositori); toccando un tasto si sente la nota reale.
    Il tocco usa un audio a parte: risponde subito e non disturba la pausa della base. */
-const KB = { on: false, lo: 28, hi: 96, ch: 0, solo: null, live: null, keys: new Map(), ctx: null, off: 0 };
+const KB = { on: false, lo: 28, hi: 96, ch: 0, solo: null, chor: null, hold: false, live: null, keys: new Map(), ctx: null, off: 0 };
 const kbStud = () => typeof S_TUNES !== 'undefined';
 const kbName = n => (kbStud() ? sNote(n) : n);
 function kbBuild() {
@@ -6795,15 +6796,23 @@ function kbScroll(lo, hi, soft) {
   v.scrollTo({ left: Math.max(0, x), behavior: soft && !matchMedia('(prefers-reduced-motion: reduce)').matches ? 'smooth' : 'auto' });
 }
 const kbSeen = m => { const v = $('kbscroll'), k = KB.keys.get(m); return !k || (k.offsetLeft >= v.scrollLeft + 6 && k.offsetLeft + k.offsetWidth <= v.scrollLeft + v.clientWidth - 6); };
+/* ferma o in pausa: si guarda, non si ascolta */
+const kbIdle = () => !state.playing || state.paused;
+/* tutte le note che l'assolo suona sull'accordo scelto (nel giro toccato, o in tutti), scritte come nella pagina */
+function kbSoloSet() {
+  const so = typeof soloCurrent === 'function' ? soloCurrent() : null; if (!so || !so.notes) return [];
+  const g = (so.nbOne || state.audio.nbars) * so.E;
+  return [...new Set(so.notes.filter(n => (n.pci != null ? n.pci : n.ci) === KB.ch && (KB.chor === null || Math.floor(n.e / g + 1e-6) === KB.chor)).map(n => n.midi + (state.shift || 0)))];
+}
 /* accende solo i tasti che suonano davvero, all'ottava giusta: pn piano, ph piano appena suonato, bs basso, so assolo.
-   Da ferma: la disposizione dell'accordo scelto. Nella pagina studenti i nomi delle note consigliate restano scritti sui tasti, senza colore */
+   Da ferma o in pausa: la disposizione dell'accordo scelto con tutte le note dell'assolo su quell'accordo, o la sola nota toccata. Nella pagina studenti i nomi delle note consigliate restano scritti sui tasti, senza colore */
 function kbPaint() {
   if (!KB.on || !state.prog || !state.audio) return;
   const c = state.prog.chords[KB.ch] || state.prog.chords[0], a = state.audio.chords[KB.ch] || state.audio.chords[0]; if (!c || !a) return;
   const sh = state.shift || 0, sg = (KB.sg && KB.sgP === state.prog ? KB.sg : (KB.sgP = state.prog, KB.sg = spellKeys(state.prog.chords, { n: state.prog.key.n, mode: state.prog.mode })))[KB.ch] || 0;
   const sp = pc => { const s = spellOne(pc, c, sg); return LETTERS[s.letter] + accSym(s.acc); }, nm = new Map(), lit = new Map();
-  const live = state.playing && KB.live, P = live ? KB.live.p : (a.voicing ? a.voicing.tones.map(t => t.midi) : []), B = live ? KB.live.b : (a.bassNotes && a.bassNotes[0] ? [a.bassNotes[0].midi] : []);
-  B.forEach(m => lit.set(m + sh, 'bs')); P.forEach(m => lit.set(m + sh, live && !KB.live.on ? 'ph' : 'pn')); if (KB.solo !== null) lit.set(KB.solo, 'so');
+  const live = state.playing && !KB.hold && KB.live, P = live ? KB.live.p : (a.voicing ? a.voicing.tones.map(t => t.midi) : []), B = live ? KB.live.b : (a.bassNotes && a.bassNotes[0] ? [a.bassNotes[0].midi] : []);
+  B.forEach(m => lit.set(m + sh, 'bs')); P.forEach(m => lit.set(m + sh, live && !KB.live.on ? 'ph' : 'pn')); const one = m => lit.set(m, /^p/.test(lit.get(m) || '') && !live ? 'so sp' : 'so'); if (KB.solo !== null) one(KB.solo); else if (!live) kbSoloSet().forEach(one);
   const show = kbStud() ? $('s-show').value : '';
   if (show === 'ct' || show === 'scale') sInfo(c).L.forEach(x => { if (show === 'scale' || x.ct) nm.set(x.pc, x.n); });
   KB.keys.forEach((k, m) => {
@@ -6812,10 +6821,16 @@ function kbPaint() {
   });
   $('kbsym').textContent = nice(c.rootName) + symText(c);
 }
-function kbChord(i) { if (i === KB.ch && KB.done === state.prog) return; KB.ch = i; KB.done = state.prog; kbPaint(); if (!state.playing) kbHome(); }
+function kbChord(i) { if (i === KB.ch && KB.done === state.prog) return; KB.ch = i; KB.done = state.prog; kbPaint(); if (kbIdle()) kbHome(); }
+/* accordo toccato a mano: c = giro dell'assolo, null = tutti */
+function kbPick(i, c) { KB.hold = state.playing; KB.solo = null; KB.chor = c; KB.ch = i; KB.done = state.prog; kbPaint(); kbHome(); }
 function kbSolo(m) { if (m === KB.solo) return; KB.solo = m; kbPaint(); }
-/* porta in vista l'accordo del piano */
-function kbHome() { const L = [...document.querySelectorAll('#kbkeys .pn')].map(k => +k.dataset.k); if (L.length && !L.every(kbSeen)) kbScroll(Math.min(...L), Math.max(...L), true); }
+/* porta in vista accordo e assolo; se non ci stanno insieme, conta l'assolo */
+function kbHome() {
+  const at = q => [...document.querySelectorAll('#kbkeys ' + q)].map(k => +k.dataset.k), S = at('.so'), A = at('.pn').concat(S); if (!A.length) return;
+  if (A.every(kbSeen)) return;
+  const x = m => KB.keys.get(m).offsetLeft, fit = Math.max(...A.map(x)) - Math.min(...A.map(x)) < $('kbscroll').clientWidth - 40, L = fit || !S.length ? A : S; kbScroll(Math.min(...L), Math.max(...L), true);
+}
 function kbPlay(m) {
   const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
   if (!KB.ctx || KB.ctx.state === 'closed') KB.ctx = new AC({ latencyHint: 'interactive' });
@@ -6825,7 +6840,7 @@ function kbPlay(m) {
   clearTimeout(KB.off); KB.off = setTimeout(() => { if (KB.ctx) KB.ctx.suspend(); }, 8000);
 }
 /* fa vedere (e sentire) una nota toccata sullo spartito o nell'analisi */
-function kbShow(m, sound) { KB.solo = m; kbPaint(); if (!kbSeen(m)) kbScroll(m - 5, m + 5, true); if (sound && !state.playing) kbPlay(m); }
+function kbShow(m, sound) { KB.hold = state.playing; KB.solo = m; kbPaint(); if (!kbSeen(m)) kbScroll(m - 5, m + 5, true); if (sound && kbIdle()) kbPlay(m); }
 function kbToggle(on) {
   KB.on = on; $('kbd').hidden = !on; $('kbbtn').setAttribute('aria-pressed', String(on)); document.body.classList.toggle('kbon', on);
   try { localStorage.setItem('changes-kbd', on ? '1' : ''); } catch (e) { /* ok */ }
@@ -6842,17 +6857,23 @@ $('kbkeys').addEventListener('pointerdown', e => {
 /* da ferma: accordo o nota toccati */
 document.addEventListener('click', e => {
   if (!KB.on) return; const t = e.target; if (!t.closest) return;
-  const ch = t.closest('.chord[data-i]'); if (ch && !state.playing) { KB.solo = null; kbChord(+ch.dataset.i); return; }
-  const st = t.closest('#solostaff'); if (!st || state.playing) return;
-  const a = t.closest('.anc[data-m]'); if (a) { const i = a.dataset.c; if (i !== undefined) kbChord(+i); kbShow(+a.dataset.m, true); return; }
-  let best = null, bd = 16; st.querySelectorAll('ellipse[data-m]').forEach(n => { const r = n.getBoundingClientRect(), dx = r.left + r.width / 2 - e.clientX, dy = r.top + r.height / 2 - e.clientY, d = Math.hypot(dx, dy * 0.6); if (d < bd) { bd = d; best = n; } });
-  if (best) { kbChord(+best.dataset.c); kbShow(+best.dataset.m, true); }
+  const ch = t.closest('.chord[data-i]'); if (ch && kbIdle()) { kbPick(+ch.dataset.i, null); return; }
+  const st = t.closest('#solostaff'); if (!st || !kbIdle()) return;
+  const cn = +((t.closest('[data-chorus]') || { dataset: { chorus: 0 } }).dataset.chorus) || 0;
+  const note = (c, m) => { if (c !== undefined) { KB.ch = +c; KB.done = state.prog; } if (KB.solo === m && KB.ch === +c) { kbPick(KB.ch, cn); return; } KB.chor = cn; kbShow(m, true); };   /* la stessa nota toccata due volte: di nuovo tutte */
+  const a = t.closest('.anc[data-m]'); if (a) { note(a.dataset.c, +a.dataset.m); return; }
+  let best = null, bd = 12; st.querySelectorAll('ellipse[data-m]').forEach(n => { const r = n.getBoundingClientRect(), d = Math.hypot(r.left + r.width / 2 - e.clientX, r.top + r.height / 2 - e.clientY); if (d < bd) { bd = d; best = n; } });
+  if (best) { note(best.dataset.c, +best.dataset.m); return; }
+  const h = t.closest('[data-solobar]'); if (!h) return;   /* battuta: l'accordo sotto il dito */
+  const r = h.getBoundingClientRect(), at = (+h.dataset.solobar + Math.max(0, Math.min(0.98, (e.clientX - r.left) / r.width))) * state.audio.bpb, i = state.audio.chords.findIndex(c => at >= c.start && at < c.start + c.beats);
+  if (i >= 0) kbPick(i, cn);
 }, true);
 {
   const h0 = highlight; highlight = function (beat, from, pass) {
     h0(beat, from, pass); if (!KB.on) return;
     const s = session;
-    if (beat < 0 || !s) { if (!state.playing && KB.was) { KB.was = false; KB.live = null; KB.lk = ''; KB.solo = null; kbPaint(); } return; }
+    if (beat < 0 || !s) { if (!state.playing && KB.was) { KB.was = false; KB.hold = false; KB.chor = null; KB.live = null; KB.lk = ''; KB.solo = null; kbPaint(); } return; }
+    if (KB.hold) { if (state.paused) return; KB.hold = false; KB.lk = ''; KB.done = null; }   /* in pausa resta cio' che si e' toccato; alla ripresa torna la musica */
     KB.was = true; const abs = from * state.audio.bpb + beat; let k = -1; state.audio.chords.forEach((c, i) => { if (abs >= c.start && abs < c.start + c.beats) k = i; }); if (k >= 0) kbChord(k);
     const now = s.ctx.currentTime - Math.min(0.4, s.ctx.outputLatency || 0), V = s.vis; while (V.length && V[0].w + V[0].d < now - 0.02) V.shift();
     /* piano e basso: l'ultimo attacco; il piano resta accennato finche' non arriva l'accordo dopo */
@@ -6863,9 +6884,10 @@ document.addEventListener('click', e => {
     if (m !== null && m !== KB.solo && !kbSeen(m)) { const L = V.filter(x => x.w < now + 3).map(x => x.m + (state.shift || 0)); kbScroll(Math.min(...L), Math.max(...L), true); if (Math.max(...L) - Math.min(...L) > 20) kbScroll(m - 5, m + 5, true); }
     kbSolo(m);
   };
-  const r0 = render; render = function () { r0(); KB.sgP = null; KB.done = null; if (!state.playing) { KB.solo = null; KB.live = null; KB.lk = ''; KB.ch = 0; } kbPaint(); };
+  const r0 = render; render = function () { r0(); KB.sgP = null; KB.done = null; KB.hold = false; if (!state.playing) { KB.solo = null; KB.chor = null; KB.live = null; KB.lk = ''; KB.ch = 0; } kbPaint(); };
 }
-window.kbHook = kbChord;
+if (typeof renderSolo === 'function') { const q0 = renderSolo; renderSolo = function () { q0(); if (KB.on && kbIdle()) kbPaint(); }; }
+window.kbHook = i => { if (state.paused) kbPick(i, null); else kbChord(i); };
 { let v = ''; try { v = localStorage.getItem('changes-kbd') || ''; } catch (e) { /* ok */ } if (v) kbToggle(true); }
 
 /* ---------- Lingue: italiano (originale), inglese, spagnolo, francese, tedesco ---------- */
