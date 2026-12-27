@@ -468,6 +468,8 @@ select:hover { border-color: var(--accent); }
 .genrow{margin:0 0 14px}.genrow .btn{width:100%}
 details.opt{border:1px solid var(--rule);border-radius:12px;padding:0 14px;margin:4px 0 14px;background:var(--panel)}
 details.opt>summary{min-height:44px}details.opt[open]{padding-bottom:12px}details.opt[open]>summary{margin-bottom:6px}
+@media(max-width:559px){.soloopt{column-gap:10px}}.trb .ics{display:none}.trb.ispause .ics{display:block}.trb.ispause .icp{display:none}.solonext{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center}#ansum{flex:1 1 100%}
+.anin{display:grid;grid-template-columns:repeat(var(--per),minmax(0,1fr));gap:8px;margin:2px 0 18px}.anin .anbar{cursor:default}.aninfo{margin:8px 0 12px}
 .solohd{gap:10px 14px}.solonext{margin:12px 0 4px}
 .phbar.sel{position:sticky;bottom:0;z-index:5;background:var(--panel);border:1.5px solid var(--accent);border-radius:12px;padding:10px 12px calc(10px + env(safe-area-inset-bottom,0px))}
 #pane-impostazioni .groups{gap:16px}.tabpanels>details.more{padding:12px 16px 14px}#pane-assolo .solo{border-top:0;padding-top:0;margin-top:0}
@@ -478,7 +480,7 @@ details.opt>summary{min-height:44px}details.opt[open]{padding-bottom:12px}detail
 
 /* ---------- pagina per studenti ---------- */
 .mainnav,.pane{display:none!important}
-#mixpanel fieldset:nth-of-type(2),#mixpanel fieldset:nth-of-type(3){display:none}#mixpanel label:has(#o-solo),#mixpanel label:has(#o-nobase){display:none}
+#mixpanel fieldset:nth-of-type(2),#mixpanel fieldset:nth-of-type(3){display:none}#mixpanel label:has(#o-solo){display:none}
 .top{margin-bottom:12px}.top .lede{display:block!important;max-width:46ch}.status{margin:4px 0 0}.status:empty{min-height:0}
 .spick{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:end;margin:12px 0 10px}.spick .big{flex:1 1 260px}.spick .big select{width:100%;font-weight:700;font-size:1.1rem}
 .snote{margin:0 0 12px;padding:10px 14px;background:var(--warm-soft);color:var(--ink);border-radius:12px;max-width:72ch}
@@ -535,7 +537,7 @@ details.opt>summary{min-height:44px}details.opt[open]{padding-bottom:12px}detail
 
   <div class="tbar" id="tbar">
     <div class="tr" role="group" aria-label="Riproduzione">
-      <button class="trb" id="playbtn" type="button" aria-label="Play">▶<span class="tx">&nbsp;Play</span></button>
+      <button class="trb" id="playbtn" type="button" aria-label="Play"><span class="icp">▶</span><svg class="ics" viewBox="0 0 14 14" width="14" height="14" aria-hidden="true"><path d="M2 1h3.6v12H2zM8.4 1H12v12H8.4z" fill="currentColor"/></svg><span class="tx">&nbsp;<span class="txl">Play</span></span></button>
       <button class="trb" id="stopbtn" type="button" disabled aria-label="Stop">■<span class="tx">&nbsp;Stop</span></button>
     </div>
     <div class="twrap">
@@ -555,12 +557,9 @@ details.opt>summary{min-height:44px}details.opt[open]{padding-bottom:12px}detail
           <label class="chk"><input id="o-bass" type="checkbox" checked> Basso</label>
           <label class="chk"><input id="o-drums" type="checkbox" checked> Batteria</label>
           <label class="chk"><input id="o-solo" type="checkbox" checked> Assolo</label>
-          <label class="chk"><input id="o-nobase" type="checkbox" disabled> Solo l&rsquo;assolo, senza base</label>
         </div></fieldset>
       <fieldset class="sgrp"><legend>Suoni</legend>
         <div class="settings">
-          <div class="field"><label for="stone">Suono dell&rsquo;assolo</label>
-          <select id="stone"><option value="sax">Sax</option><option value="piano">Pianoforte</option><option value="flute">Flauto</option><option value="vibe">Vibrafono</option></select></div>
           <div class="field"><label for="solovol">Volume assolo <span class="val" id="solovol-v">100%</span></label>
         <input id="solovol" type="range" min="0" max="100" step="5" value="50"></div>
           <div class="field">
@@ -770,6 +769,8 @@ details.opt>summary{min-height:44px}details.opt[open]{padding-bottom:12px}detail
     <div class="soloopt">
       <div class="field"><label for="solostyle">Stile dell&rsquo;assolo</label>
           <select id="solostyle"><option value="frasi" selected>A frasi</option><option value="misto">Misto</option><option value="bebop">Bebop</option><option value="melodico">Melodico</option></select></div>
+      <div class="field"><label for="stone">Strumento</label>
+          <select id="stone"><option value="sax">Sax</option><option value="piano">Pianoforte</option><option value="flute">Flauto</option><option value="vibe">Vibrafono</option></select></div>
       <div class="field"><label for="solochor">Giri</label>
           <select id="solochor"><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option></select></div>
     </div>
@@ -784,6 +785,8 @@ details.opt>summary{min-height:44px}details.opt[open]{padding-bottom:12px}detail
     </details>
     <div class="solohist" id="solohist" hidden></div>
     <p class="cap" id="solomsg"></p>
+    <div class="solonext"><button class="btn sm" id="goan" type="button" aria-pressed="false" hidden>Mostra l&rsquo;analisi</button><label class="chk" id="nobasel" hidden><input id="o-nobase" type="checkbox" disabled> Solo l&rsquo;assolo, senza base</label></div>
+    <div class="aninfo" id="aninfo" hidden></div>
     <div id="solostaff"></div>
     <div class="phbar" id="phbar" hidden>
       <span id="phtxt"></span>
@@ -793,7 +796,7 @@ details.opt>summary{min-height:44px}details.opt[open]{padding-bottom:12px}detail
       <button class="btn sm" id="phreset" type="button" hidden>Ripristina l&rsquo;assolo originale</button>
       
     </div>
-    <div class="solonext"><button class="btn sm" id="goan" type="button" hidden>Analizza questo assolo &rarr;</button></div>
+    <div class="solonext"><div id="ansum"></div><button class="btn sm" id="goform" type="button" hidden>Esercitati su una formula in 12 tonalit&agrave; &rarr;</button></div>
     <details class="more" id="soloinfo" hidden>
       <summary>Come &egrave; costruito l&rsquo;assolo</summary>
       <p class="cap">Sui tempi forti e a ogni cambio di accordo l&rsquo;assolo cade su una nota dell&rsquo;accordo, di preferenza la terza o la settima, che sono le note che definiscono il suono. Tra una nota forte e l&rsquo;altra usa note della scala consigliata e, a volte, un avvicinamento cromatico o un accerchiamento (una nota sopra e una sotto la nota d&rsquo;arrivo). Nelle corse di crome usa spesso le scale bebop: la scala di base con una nota cromatica di passaggio in pi&ugrave; (sulle dominanti la settima maggiore, sul m7 la terza maggiore, sugli accordi maggiori e sulla minore melodica una nota tra quinta e sesta), cos&igrave; le note dell&rsquo;accordo cadono sui tempi. A volte ripete una breve cellula (come 1-2-3-5, un arpeggio, terze spezzate o triadi) su note dell&rsquo;accordo che salgono o scendono: una sequenza, che d&agrave; coerenza alla frase. Sulle note appoggiate evita la quarta degli accordi maggiori e l&rsquo;undicesima delle dominanti non alterate (le note &laquo;da evitare&raquo;), mentre di passaggio le usa. Ogni tanto anticipa di un tempo le note dell&rsquo;accordo che sta per arrivare, come fanno i solisti che &laquo;allungano&raquo; i cambi (con i gradi mostrati sotto le note vedi quando la linea &egrave; fuori dall&rsquo;accordo scritto). Alcune frasi usano una scala pentatonica, scelta come nel capitolo di Levine sulle pentatoniche: sugli accordi maggiori quella sulla quinta (o sulla fondamentale), sui minori quella sulla quarta, sulle dominanti quella sulla fondamentale, sulle dominanti alterate quella a un tritono di distanza (su Sol7alt, Re&flat; pentatonica). Sono scale senza semitoni e senza note da evitare, che danno aria alla linea. Altre frasi usano la scala blues (fondamentale, terza minore, quarta, quarta aumentata, quinta, settima minore) sulla fondamentale dell&rsquo;accordo, sulle dominanti e sugli accordi minori; nelle forme blues compare pi&ugrave; spesso; qui a volte resta la stessa scala blues sulla tonica per tutti gli accordi, come fanno i bluesmen, e sugli accordi maggiori pu&ograve; partire una terza minore sotto la fondamentale (La blues su Do maj7). Con pi&ugrave; giri, il secondo ripete circa met&agrave; delle frasi del primo e riscrive le altre, e ogni giro successivo diventa un po&rsquo; pi&ugrave; fitto e avventuroso, come un assolo che sale verso il culmine. Dopo un salto la linea torna indietro per gradi congiunti. Le frasi durano due o pi&ugrave; battute e finiscono con una pausa per respirare; il ritmo di una frase pu&ograve; tornare nella successiva. Con &laquo;Mostra i gradi&raquo; vedi sotto ogni nota il suo grado rispetto all&rsquo;accordo.</p>
@@ -5070,7 +5073,7 @@ function startPlayback() {
   session = { recN, q: [], ctx, master, hpm, hpm2, comp, pbus, sbus, kbus, bbus, dbus, bpm, spb, from, to, clicks, pre, step: M.step, total: (to - from) * M.bpb * spb, t0: start + pre - seekS, start, skip: seekN ? start - 0.02 : 0, passes: recN || sing, scheduled: pass0 + 1, raf: 0 };
   session.timer = setInterval(pump, 250);
   try { schedulePass(session, pass0); pump(); } catch (err) { setStatus('Errore audio: ' + (err && err.message ? err.message : err)); }
-  state.playing = true;
+  state.playing = true; state.paused = false; playIcon();
   $('stopbtn').disabled = false; $('playbtn').classList.add('on');
   session.raf = requestAnimationFrame(tick);
 }
@@ -5084,7 +5087,7 @@ function stopPlayback() {
     const wasRec = session.recN ? session : null; session = null;
     if (wasRec) recEnded(wasRec);
   }
-  state.playing = false;
+  state.playing = false; state.paused = false; playIcon();
   $('stopbtn').disabled = true; $('playbtn').classList.remove('on');
   $('count').hidden = true;
   highlight(-1, 0); progress(-2);
@@ -5150,7 +5153,17 @@ function highlight(beat, from, pass) {
     r.classList.toggle('now', curBar >= 0 && +r.dataset.solobar === curBar && cc === ch);
   });
 }
-$('playbtn').addEventListener('click', () => startPlayback());
+/* Play diventa Pausa mentre suona: l'orologio audio si ferma e riparte dallo stesso punto */
+function playIcon() {
+  const on = state.playing && !state.paused && !(session && session.recN), p = $('playbtn');
+  p.classList.toggle('ispause', on); p.setAttribute('aria-label', on ? 'Pausa' : 'Play'); p.querySelector('.txl').textContent = on ? 'Pausa' : 'Play';
+}
+function pausePlayback() {
+  if (!session || session.recN) return;
+  if (state.paused) { state.paused = false; ensureCtx(); } else { state.paused = true; try { session.ctx.suspend(); } catch (e) { state.paused = false; } }
+  playIcon();
+}
+$('playbtn').addEventListener('click', () => { if (session && !session.recN) pausePlayback(); else startPlayback(); });
 $('stopbtn').addEventListener('click', () => stopPlayback());
 [['o-piano', 'kbus'], ['o-bass', 'bbus'], ['o-drums', 'dbus']].forEach(([id, bus]) => $(id).addEventListener('change', () => {
   if (session && session[bus]) session[bus].gain.setTargetAtTime($(id).checked ? (bus === 'dbus' ? 0.85 : 1) : 0, session.ctx.currentTime, 0.02);   /* senza fermare il brano */
@@ -5599,10 +5612,10 @@ function renderSolo() {
   if (!box) return;
   soloMake(); soloSyncSpec();
   const so = soloCurrent();
-  $('o-nobase').disabled = !so;
+  $('o-nobase').disabled = !so; $('nobasel').hidden = !so;
   box.textContent = '';
   $('solobtn').textContent = so ? 'Nuovo assolo' : 'Genera assolo';
-  $('soloinfo').hidden = !so || !!so.rec; $('goan').hidden = !so;
+  $('soloinfo').hidden = !so || !!so.rec; $('goan').hidden = !so; if (!so) { $('aninfo').hidden = true; $('ansum').textContent = ''; $('goform').hidden = true; }
   $('phbar').hidden = !so || !(state.soloSel || state.soloPatch.length); $('phbar').classList.toggle('sel', !!so && !!state.soloSel); if (!state.playing) progress(-2);
   histRender(); recRender(so);
   if (so && state.soloSel && (state.soloSel.b1 > so.nbOne || (state.soloSel.c || 0) >= so.N)) state.soloSel = null;
@@ -5616,10 +5629,10 @@ function renderSolo() {
     const view = so.N > 1 ? Object.assign({}, wr, { notes: wr.notes.filter(n => n.e >= c * so.nbOne * so.E && n.e < (c + 1) * so.nbOne * so.E).map(n => Object.assign({}, n, { e: Math.round((n.e - c * so.nbOne * so.E) * 6) / 6 })) }) : wr;
     soloCurC = c;
     html += '<div class="chor" data-chorus="' + c + '">' + (so.N > 1 ? '<h3 class="chh">Giro ' + (c + 1) + '</h3>' : '');
-    for (let b = 0; b < prog.nbars; b += per) html += soloRowSVG(view, lp, b, Math.min(prog.nbars, b + per), deg);
+    for (let b = 0; b < prog.nbars; b += per) html += soloRowSVG(view, lp, b, Math.min(prog.nbars, b + per), deg) + (state.anOn ? '<div class="anin" style="--per:' + per + '" data-b0="' + b + '" data-b1="' + Math.min(prog.nbars, b + per) + '"></div>' : '');
     html += '</div>';
   }
-  box.innerHTML = html;
+  box.innerHTML = html; anInline();
   if (so.rec) { msg.textContent = 'La tua improvvisazione, trascritta: ' + so.notes.length + ' note.' + (state.shift ? ' Scritto per strumento in ' + $('inst').selectedOptions[0].text.split(' ')[0] + ': le note sono scritte come le leggeresti, il suono resta quello reale.' : ''); return; }
   msg.textContent = 'Assolo ' + SOLO_STYLES[so.style].name.toLowerCase() + ' di ' + prog.nbars + ' battute' + (so.N > 1 ? ' per ' + so.N + ' giri' : '') + ' (' + so.notes.length + ' note). Cambia gli accordi e l\u2019assolo si adatta. Tocca una battuta dell\u2019assolo per scegliere una frase.' + (state.shift ? ' Scritto per strumento in ' + $('inst').selectedOptions[0].text.split(' ')[0] + ': le note sono scritte come le leggeresti, il suono resta quello reale.' : '');
 }
@@ -5987,7 +6000,8 @@ function showSection(id) {
   document.querySelectorAll('.mainnav button').forEach(b => b.setAttribute('aria-selected', String(b.dataset.section === id)));
 }
 document.querySelectorAll('.mainnav button').forEach(b => b.addEventListener('click', () => { showSection(b.dataset.section); window.scrollTo(0, 0); }));
-$('goan').addEventListener('click', () => { showSection('studio'); $('angen').click(); window.scrollTo(0, 0); });
+$('goan').addEventListener('click', () => { state.anOn = !state.anOn; renderSolo(); });
+$('goform').addEventListener('click', () => { showSection('studio'); $('angen').click(); window.scrollTo(0, 0); });
 showSection('armonia');
 
 /* ---------- rigenera una frase dell'assolo ---------- */
@@ -6060,15 +6074,15 @@ const AN_KIND = {
   ct: 'nota dell\u2019accordo', ext: 'tensione o estensione', color: 'alterazione', blue: 'nota blues',
   pass: 'nota di passaggio', nbr: 'nota di volta', appr: 'cromatismo di avvicinamento', chrom: 'cromatismo', out: 'fuori scala'
 };
-function anModelFromSolo() {
-  const so = soloCurrent(), pr = state.audio; if (!so || !pr) return null;
+function anModelFromSolo(wr) {
+  const so = soloCurrent(), pr = wr ? state.prog : state.audio; if (!so || !pr) return null;
   const E = so.E, nbOne = so.nbOne || pr.nbars, bars = [];
   for (let b = 0; b < so.nb; b++) {
     const bb = b % nbOne, ch = [];
     pr.chords.forEach(c => { if (Math.floor(c.start / pr.bpb + 1e-6) === bb) ch.push({ t: c.start - bb * pr.bpb, pc: c.rootPc, q: c.q, name: c.rootName }); });
     bars.push({ chords: ch, notes: [] });
   }
-  so.notes.forEach(n => { const b = Math.floor(n.e / E); if (bars[b]) bars[b].notes.push({ t: (n.e - b * E) / 2, d: n.len / 2, midi: n.midi, tie: n.tie }); });
+  so.notes.forEach(n => { const b = Math.floor(n.e / E); if (bars[b]) bars[b].notes.push({ t: (n.e - b * E) / 2, d: n.len / 2, midi: n.midi + (wr || 0), tie: n.tie }); });
   return { bpb: pr.bpb, bars };
 }
 /* sigle d'accordo scritte come testo libero (per esempio con Ctrl+T in MuseScore) */
@@ -6155,6 +6169,37 @@ function anModelFromXml(text, shift) {
   const t = doc.querySelector('work-title, movement-title');
   return { model: { bpb, bars }, fromText, title: t ? t.textContent.trim().slice(0, 60) : '' };
 }
+function anLegend() {
+  const lg = document.createElement('div'); lg.className = 'anleg';
+  ['ct', 'ext', 'pass', 'nbr', 'appr', 'color', 'blue', 'out'].forEach(k => { const s = document.createElement('span'); s.className = 'anc k-' + k; s.textContent = AN_KIND[k]; lg.appendChild(s); });
+  return lg;
+}
+function anCard(b, i) {
+  const d = document.createElement('div'); d.className = 'anbar';
+  const hd = document.createElement('div'); hd.className = 'anch'; hd.textContent = 'Battuta ' + (i + 1); d.appendChild(hd);
+  if (!b.segs.length) { const e = document.createElement('p'); e.className = 'cap'; e.style.margin = '0'; e.textContent = b.notes.length ? 'Nessun accordo in questa battuta.' : 'Pausa.'; d.appendChild(e); }
+  b.segs.forEach(sg => {
+    const w = document.createElement('div'); w.className = 'anseg';
+    const t = document.createElement('div'); t.className = 'ansym'; t.textContent = sg.sym; w.appendChild(t);
+    const row = document.createElement('div'); row.className = 'anrow';
+    sg.notes.forEach(n => { const s = document.createElement('span'); s.className = 'anc k-' + n.k + (n.strong ? ' sb' : ''); s.title = AN_KIND[n.k] + (n.lab ? ' (' + n.lab + ')' : ''); s.append(n.name); const sub = document.createElement('i'); sub.textContent = n.lab; s.appendChild(sub); row.appendChild(s); });
+    w.appendChild(row);
+    if (sg.lines.length) { const ul = document.createElement('ul'); ul.className = 'anls'; sg.lines.forEach(x => { const li = document.createElement('li'); li.textContent = x; ul.appendChild(li); }); w.appendChild(ul); }
+    d.appendChild(w);
+  });
+  return d;
+}
+/* analisi sotto il pentagramma, riga per riga: usa le note come sono scritte (anche per gli strumenti traspositori) */
+function anInline() {
+  const box = $('solostaff'), so = soloCurrent(), top = $('aninfo'); if (!top) return;
+  top.textContent = ''; $('ansum').textContent = ''; top.hidden = !so || !state.anOn; $('goform').hidden = top.hidden;
+  $('goan').textContent = state.anOn ? 'Nascondi l\u2019analisi' : 'Mostra l\u2019analisi'; $('goan').setAttribute('aria-pressed', state.anOn ? 'true' : 'false');
+  if (top.hidden) return;
+  const res = analyzeSolo(anModelFromSolo(state.shift)), nb1 = so.nbOne || state.audio.nbars;
+  if (res.summary && res.summary.length) { const ul = document.createElement('ul'); ul.className = 'anlist'; res.summary.forEach(x => { const li = document.createElement('li'); li.textContent = x; ul.appendChild(li); }); $('ansum').appendChild(ul); }
+  top.appendChild(anLegend());
+  box.querySelectorAll('.anin').forEach(row => { const c = +row.closest('[data-chorus]').dataset.chorus; for (let b = +row.dataset.b0; b < +row.dataset.b1; b++) { const r = res.bars[c * nb1 + b]; if (r) row.appendChild(anCard(r, b)); } });
+}
 function anRender(res, label, model) {
   state.anModel = model || null; state.anSel = null; fStop(); fShow();
   const box = $('anout'); box.textContent = '';
@@ -6164,25 +6209,9 @@ function anRender(res, label, model) {
     res.summary.forEach(x => { const li = document.createElement('li'); li.textContent = x; ul.appendChild(li); });
     box.appendChild(ul);
   }
-  const lg = document.createElement('div'); lg.className = 'anleg';
-  ['ct', 'ext', 'pass', 'nbr', 'appr', 'color', 'blue', 'out'].forEach(k => { const s = document.createElement('span'); s.className = 'anc k-' + k; s.textContent = AN_KIND[k]; lg.appendChild(s); });
-  box.appendChild(lg);
+  box.appendChild(anLegend());
   const g = document.createElement('div'); g.className = 'anbars';
-  res.bars.forEach((b, i) => {
-    const d = document.createElement('div'); d.className = 'anbar'; d.dataset.i = i; d.tabIndex = 0; d.setAttribute('role', 'button');
-    const hd = document.createElement('div'); hd.className = 'anch'; hd.textContent = 'Battuta ' + (i + 1); d.appendChild(hd);
-    if (!b.segs.length) { const e = document.createElement('p'); e.className = 'cap'; e.style.margin = '0'; e.textContent = b.notes.length ? 'Nessun accordo in questa battuta.' : 'Pausa.'; d.appendChild(e); }
-    b.segs.forEach(sg => {
-      const w = document.createElement('div'); w.className = 'anseg';
-      const t = document.createElement('div'); t.className = 'ansym'; t.textContent = sg.sym; w.appendChild(t);
-      const row = document.createElement('div'); row.className = 'anrow';
-      sg.notes.forEach(n => { const s = document.createElement('span'); s.className = 'anc k-' + n.k + (n.strong ? ' sb' : ''); s.title = AN_KIND[n.k] + (n.lab ? ' (' + n.lab + ')' : ''); s.append(n.name); const sub = document.createElement('i'); sub.textContent = n.lab; s.appendChild(sub); row.appendChild(s); });
-      w.appendChild(row);
-      if (sg.lines.length) { const ul = document.createElement('ul'); ul.className = 'anls'; sg.lines.forEach(x => { const li = document.createElement('li'); li.textContent = x; ul.appendChild(li); }); w.appendChild(ul); }
-      d.appendChild(w);
-    });
-    g.appendChild(d);
-  });
+  res.bars.forEach((b, i) => { const d = anCard(b, i); d.dataset.i = i; d.tabIndex = 0; d.setAttribute('role', 'button'); g.appendChild(d); });
   box.appendChild(g);
   const hint = document.createElement('p'); hint.className = 'cap'; hint.textContent = 'Tocca una battuta (o due o tre vicine, al massimo quattro) per esercitarti su quella formula in tutte le tonalit\u00E0.'; box.appendChild(hint);
 }
