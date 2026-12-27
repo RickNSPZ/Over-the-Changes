@@ -6558,7 +6558,7 @@ function sRender() {
     const cs = p.chords.map((c, i) => ({ c, i })).filter(x => x.c.bar === b);
     h += '<div class="sbar" data-b="' + b + '"><span class="sn">' + (b + 1) + '</span>' + cs.map(x => { const k = sInfo(x.c); return '<button type="button" class="sch" data-i="' + x.i + '"><span class="ssym">' + sSym(x.c) + '</span>' + (show === 'sym' ? '' : (show === 'scale' ? '<span class="snm">' + sEsc(k.name) + '</span>' : '') + '<span class="sps">' + sPills(k.L, show) + '</span>') + '</button>'; }).join('') + '</div>';
   }
-  $('s-chart').innerHTML = h; $('s-chart').dataset.show = show; $('s-legend').hidden = show === 'sym';
+  $('s-chart').innerHTML = h; $('s-chart').dataset.show = show; $('s-legend').hidden = show === 'sym'; document.querySelectorAll('#s-legend .np').forEach((x, i) => { x.textContent = sNote('EAF'[i]); });
   const spec = state.spec, sel = $('s-key'), src = $('trans'); sel.innerHTML = ''; [...src.options].forEach(o => sel.add(new Option(sNote(o.text), o.value))); sel.value = src.value; $('s-keyl').textContent = state.shift ? 'Tonalit\u00E0 (suono reale)' : 'Tonalit\u00E0';
   sNow(Math.min(S.sel, p.chords.length - 1)); sMark(-1);
 }
