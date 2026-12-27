@@ -2971,14 +2971,14 @@ function soloWithPatches(prog, seed, styleId, patches, tune, N) {
   const applyP = (notes, c) => {
     (patches || []).filter(pt => (pt.c || 0) === c).forEach(pt => {
       if (!(pt.b0 >= 0 && pt.b1 > pt.b0 && pt.b1 <= nb)) return;
-      const alt = makeSolo(prog, (seed + c * 7919 + pt.k * 104729) >>> 0 || 1, styleId, c ? { d: t0.arc ? d0 : Math.min(100, d0 + 12 * c), a: Math.min(100, a0 + 12 * c), m: t0.m, k: t0.k, arc: arcC(c) } : tune);
+      const alt = makeSolo(prog, (seed + c * 7919 + pt.k * 104729) >>> 0 || 1, styleId, c ? { d: t0.arc ? d0 : Math.min(100, d0 + 12 * c), a: t0.m >= 10 && styleId === 'frasi' ? a0 : Math.min(100, a0 + 12 * c), m: t0.m, k: t0.k, arc: arcC(c) } : tune);
       notes = spliceRange(notes, alt.notes, pt.b0 * E, pt.b1 * E, stay);
     });
     return notes;
   };
   per.push(applyP(base.notes.slice(), 0));
   for (let c = 1; c < N; c++) {
-    const alt = makeSolo(prog, (seed + c * 7919) >>> 0 || 1, styleId, { d: t0.arc ? d0 : Math.min(100, d0 + 12 * c), a: Math.min(100, a0 + 12 * c), m: t0.m, k: t0.k, arc: arcC(c) }, base.plan);
+    const alt = makeSolo(prog, (seed + c * 7919) >>> 0 || 1, styleId, { d: t0.arc ? d0 : Math.min(100, d0 + 12 * c), a: t0.m >= 10 && styleId === 'frasi' ? a0 : Math.min(100, a0 + 12 * c), m: t0.m, k: t0.k, arc: arcC(c) }, base.plan);
     let notes = per[c - 1].map(n => Object.assign({}, n));
     if (styleId === 'frasi' && t0.m >= 9 && !alt.plan) {   /* v116: il giro resta intero; se riparte troppo lontano si avvicina la nota che chiude quello prima */
       const pr = per[c - 1], z = pr[pr.length - 1], f = alt.notes[0];
@@ -3213,7 +3213,8 @@ function frParse(str) {
 function makePhraseSolo(prog, seed, styleId, tune) {
   const rnd = mulberry32(((seed ^ 0x2f6e2b1) >>> 0) || 1), E = prog.bpb * 2, W3 = E === 6, nb = prog.nbars, total = nb * E, chords = prog.chords;
   const arc = (tune && tune.arc) || arcFor(seed), lev = e => arcLevel(arc, Math.max(0, Math.min(1, e / total)));
-  const dens = ((tune && tune.d != null ? tune.d : 50) - 50) / 50, adv = ((tune && tune.a != null ? tune.a : 50) - 50) / 50;
+  const dens0 = ((tune && tune.d != null ? tune.d : 50) - 50) / 50, adv0 = ((tune && tune.a != null ? tune.a : 50) - 50) / 50, v10 = !!(tune && tune.m >= 10);
+  const dens = v10 ? 0 : dens0, adv = v10 ? 0 : adv0;   /* v122 (tune.m = 10): i cursori non scelgono altre frasi, trasformano quelle che ci sono (ornament) */
   const cs = chords.map(c => Math.round(c.start * 2)), idxAt = e => { let k = 0; cs.forEach((x, i) => { if (x <= e + 1e-6) k = i; }); return k; };
   const info = chords.map(c => { const sc = scaleList(c)[0]; return { sc, ct: Q[c.q].bass.map(x => (c.rootPc + x) % 12), guide: Q[c.q].g.map(x => (c.rootPc + x[0]) % 12), root: c.rootPc % 12, flat: /b/.test(c.rootName), avoid: sc.pcs.length === 7 ? avoidDegrees(c, sc.nm).map(k => sc.pcs[k - 1]) : [] }; });
   const pickOf = a => a[Math.floor(rnd() * a.length)];
@@ -3369,6 +3370,8 @@ function makePhraseSolo(prog, seed, styleId, tune) {
     }
   });
   closeAt(e0, true);
+  const theme = v8 && first.real ? { at: first.real.at, ns: first.real.ns.map(x => ({ e: x.e, len: x.len, tri: x.tri, role: x.role, step: x.step, tp: x.tp, bl: x.bl, midi: x.midi })) } : null;   /* il tema per i giri dopo e' quello di partenza, prima dei cursori */
+  if (v10 && (dens0 || adv0)) phraseOrnament(notes, { D: dens0, A: adv0, seed, cs, idxAt, info, chords, E });
   /* sicurezza: niente sovrapposizioni, niente terzine spezzate */
   const top = Math.max(...notes.map(x => x.midi));
   const out = notes.map((x, k) => {
@@ -3381,7 +3384,88 @@ function makePhraseSolo(prog, seed, styleId, tune) {
   });
   const phrases = []; for (let b = 0; b < nb; b += 2) phrases.push({ b, L: Math.min(2, nb - b) });
   spellNotes(out, prog);
-  return { seed, style: styleId, key: soloKey(prog), E, nb, nLick: 0, notes: out, phrases, plan: null, theme: v8 && first.real ? { at: first.real.at, ns: first.real.ns.map(x => ({ e: x.e, len: x.len, tri: x.tri, role: x.role, step: x.step, tp: x.tp, bl: x.bl, midi: x.midi })) } : null };
+  return { seed, style: styleId, key: soloKey(prog), E, nb, nLick: 0, notes: out, phrases, plan: null, theme };
+}
+
+/* v122: densita' e avventura agiscono sull'assolo gia' scritto. Ogni nota ha la sua soglia fissa: alzando il cursore le modifiche si aggiungono
+   a quelle di prima, e tornando a meta' si ritrova l'assolo di partenza. */
+function phraseOrnament(notes, o) {
+  const { D, A, seed, cs, idxAt, info, chords, E } = o, LO = SOLO_LO - 2, HI = SOLO_HI;
+  const h = (e, k) => mulberry32(((Math.imul(seed, 131) + Math.round(e * 6) * 7919 + k * 104729) >>> 0) || 1)();
+  const isInt = x => Math.abs(x - Math.round(x)) < 1e-6, pcOf = m => ((m % 12) + 12) % 12, joined = (a, b) => a && b && Math.abs(b.e - a.e - a.len) < 1e-6;
+  const fix = x => { const i = idxAt(x.e), over = i + 1 < cs.length && x.e + x.len > cs[i + 1] + 1e-6; x.ci = i; x.pci = over && cs[i + 1] - x.e <= 1 ? i + 1 : i; x.tie = Math.floor(x.e / E) !== Math.floor((x.e + x.len - 0.1) / E); return x; };
+  /* n crome di collegamento da a (gia' suonata) a b (nota dopo), a partire da e */
+  const path = (a, b, n, e) => {
+    let cost = null, back = [];
+    for (let k = 0; k < n; k++) {
+      const i = idxAt(e + k), inf = info[i], nc = [], bk = [];
+      for (let m = LO; m <= HI; m++) {
+        const pc = pcOf(m), sc = inf.sc.pcs.includes(pc), ct = inf.ct.includes(pc), last = k === n - 1, ab = Math.abs(b - m);
+        let c = (last && ab === 1 ? 0.3 : sc ? 0 : 5) + ((e + k) % 2 === 0 && !ct ? 0.9 : 0) + h((e + k) * 40 + m, 9) * 0.7 + (last ? (ab === 0 ? 9 : ab <= 2 ? 0 : ab <= 4 ? 1.2 : 3 + ab * 0.3) : 0) + Math.abs(m - (a + b) / 2) * 0.05;
+        let best = 1e9, bi = 0;
+        const from = q => { const d = Math.abs(m - q); return d === 0 ? 7 : d <= 2 ? 0 : d <= 4 ? 0.5 : d <= 7 ? 1.6 : 4 + d; };
+        if (!cost) best = from(a); else for (let q = LO; q <= HI; q++) { const v = cost[q - LO] + from(q); if (v < best) { best = v; bi = q; } }
+        nc.push(c + best); bk.push(bi);
+      }
+      cost = nc; back.push(bk);
+    }
+    let m = LO + cost.indexOf(Math.min(...cost)); const out = [m];
+    for (let k = n - 1; k > 0; k--) { m = back[k][m - LO]; out.unshift(m); }
+    return out;
+  };
+  if (D > 0) {
+    const res = [];
+    notes.forEach((x, k) => {
+      const nx = notes[k + 1]; res.push(x); if (!nx || x.tri || !isInt(x.e) || !isInt(x.len) || !isInt(nx.e)) return;
+      const gap = nx.e - x.e - x.len, u = h(x.e, 1), most = D > 0.7 ? 3 : D > 0.35 ? 2 : 1;
+      let n = 0, at = 0;
+      if (gap < 1e-6 && x.len >= 2 && u < D * 1.1) { n = Math.min(x.len - 1, most); x.len -= n; at = x.e + x.len; fix(x); }
+      else if (gap >= 2 && u < D * 1.05) { n = Math.min(gap >= 4 ? gap - 2 : gap - 1, most + 1); at = nx.e - n; }
+      if (n > 0) path(x.midi, nx.midi, n, at).forEach((m, j) => res.push(fix({ e: at + j, len: 1, tri: 0, role: j === n - 1 && Math.abs(m - nx.midi) === 1 ? 'c' : '', midi: m, step: 0, w: 0.45, tp: gap < 1e-6 ? x.tp : nx.tp })));
+    });
+    notes.splice(0, notes.length, ...res);
+  } else if (D < 0) {
+    const p = -D;
+    for (let k = notes.length - 2; k >= 1; k--) {
+      const x = notes[k], pv = notes[k - 1], nx = notes[k + 1], u = h(x.e, 2);
+      if (x.tri === 1 && nx && nx.tri === 2 && notes[k + 2] && notes[k + 2].tri === 3 && !notes[k + 2].fin) { const a = notes[k + 3]; if (u < p * 0.9 && a && a.midi !== x.midi && Math.abs(a.midi - x.midi) <= 12) { x.len = 2; x.tri = 0; notes.splice(k + 1, 2); fix(x); } continue; }
+      if (x.tri || x.fin || x.role === 'G' && x.e % 2 === 0 || x.len > 2 || pv.tri || pv.midi === nx.midi || Math.abs(pv.midi - nx.midi) > 9) continue;
+      if (u >= p * (x.role === 's' || x.role === 'G' ? 0.55 : 0.9)) continue;
+      const len = x.e + x.len - pv.e, cut = cs.some(c => c > pv.e + 1e-6 && c < pv.e + len - 1e-6);
+      if (joined(pv, x) && len <= 4 && isInt(len) && !cut) { pv.len = len; fix(pv); }
+      notes.splice(k, 1);
+    }
+  }
+  const okAt = (k, m) => { const a = notes[k - 1], b = notes[k + 1]; return m >= LO && m <= HI && (!a || (a.midi !== m && Math.abs(a.midi - m) <= 12)) && (!b || (b.midi !== m && Math.abs(b.midi - m) <= 12)); };
+  if (A > 0) {
+    const moved = new Set();
+    /* fuori e rientro: tre o quattro crome di una linea slittano di un semitono e risolvono sulla nota d'arrivo */
+    let lastSlip = -99;
+    for (let k = 1; k + 3 < notes.length && A > 0.3; k++) {
+      const n = h(notes[k].e, 6) < 0.5 ? 3 : 4, W = notes.slice(k, k + n), t = notes[k + n]; if (W.length < n || !t || t.fin && n > 3) continue;
+      if (notes[k].e - lastSlip < 2 * E || !W.every((x, j) => x.len === 1 && !x.tri && !cs.includes(x.e) && joined(x, notes[k + j + 1])) || !info[t.pci].ct.includes(pcOf(t.midi)) || h(notes[k].e, 3) >= (A - 0.3) * 1.1) continue;
+      const s = [1, -1].find(z => { const f = W[0].midi + z, l = W[n - 1].midi + z, a = notes[k - 1].midi; return f !== a && l !== t.midi && Math.abs(l - t.midi) <= 4 && W.every(x => x.midi + z >= LO && x.midi + z <= HI); });
+      if (s) { W.forEach((x, j) => { x.midi += s; x.role = 'o'; moved.add(x); }); lastSlip = notes[k].e; k += n; }
+    }
+    const TENS = { maj: [2, 6, 9], min: [2, 5, 9], hd: [2, 5, 8], dom: [1, 3, 6, 8] };
+    notes.forEach((x, k) => {
+      if (moved.has(x) || x.fin || k === notes.length - 1) return;
+      const c = chords[x.pci], fam = SP_FAM[c.q] || 'dom', T = TENS[fam], d = (pcOf(x.midi) - c.rootPc % 12 + 12) % 12, nx = notes[k + 1];
+      if (T && !T.includes(d) && !(cs.includes(x.e) && A < 0.8) && h(x.e, 4) < A * (fam === 'dom' ? 0.6 : 0.36)) {
+        const cand = [-1, 1, -2, 2].map(z => x.midi + z).filter(m => T.includes((pcOf(m) - c.rootPc % 12 + 12) % 12) && okAt(k, m)).sort((a, b) => Math.abs(nx.midi - a) - Math.abs(nx.midi - b));
+        if (cand.length) { x.midi = cand[0]; x.role = ''; moved.add(x); return; }
+      }
+      if (joined(x, nx) && x.len === 1 && !x.tri && x.e % 2 === 1 && Math.abs(nx.midi - x.midi) >= 2 && Math.abs(nx.midi - x.midi) <= 4 && h(x.e, 5) < A * 0.45) {
+        const m = nx.midi + (x.midi < nx.midi ? -1 : 1); if (okAt(k, m)) { x.midi = m; x.role = 'c'; moved.add(x); }
+      }
+    });
+  } else if (A < 0) {
+    const p = -A;
+    notes.forEach((x, k) => {
+      const inf = info[x.pci], pc = pcOf(x.midi), set = !inf.sc.pcs.includes(pc) && h(x.e, 7) < p * 1.05 ? inf.sc.pcs : x.len >= 2 && !inf.ct.includes(pc) && h(x.e, 8) < p ? inf.ct : null;
+      if (!set) return; const m = [1, -1, 2, -2, 3, -3].map(z => x.midi + z).find(q => set.includes(pcOf(q)) && okAt(k, q)); if (m !== undefined) { x.midi = m; if (x.role === 'c') x.role = ''; }
+    });
+  }
 }
 /* ---------- modo di suonare (v114): come si esegue l'assolo e come reagisce la base. Non cambia le note scritte ---------- */
 /* swing: a tempo lento e' terzinato, piu' si corre piu' si appiattisce */
@@ -4202,7 +4286,7 @@ function decodeSpec(str) {
       form: FORMS[o.fi] ? o.fi : 'free', style: STYLES[o.st] ? o.st : 'standard', level: isInt(o.l, 0, 2) ? o.l : 1,
       vox: VOX[o.x] ? o.x : 'rootless', hr: ['normal', 'varied', 'slow', 'fast'].includes(o.h) ? o.h : 'normal',
       seed: isInt(o.sd, 0, 2147483647) ? o.sd : 1,
-      solo: Array.isArray(o.so) && isInt(o.so[0], 0, 100000) && SOLO_STYLES[o.so[1]] ? { b: o.so[0], s: o.so[1], p: (Array.isArray(o.so[2]) ? o.so[2] : []).slice(0, 24).filter(x => Array.isArray(x) && isInt(x[0], 0, 79) && isInt(x[1], 1, 80) && x[1] > x[0] && isInt(x[2], 1, 1000)).map(x => ({ b0: x[0], b1: x[1], k: x[2], c: isInt(x[3], 0, 3) ? x[3] : 0 })), d: isInt(o.so[3], 0, 100) ? o.so[3] : 50, a: isInt(o.so[4], 0, 100) ? o.so[4] : 50, n: isInt(o.so[5], 1, 4) ? o.so[5] : 1, m: isInt(o.so[6], 0, 9) ? o.so[6] : 0, k: cleanTaste(o.so[7]), r: cleanRec(o.so[8]) } : undefined,
+      solo: Array.isArray(o.so) && isInt(o.so[0], 0, 100000) && SOLO_STYLES[o.so[1]] ? { b: o.so[0], s: o.so[1], p: (Array.isArray(o.so[2]) ? o.so[2] : []).slice(0, 24).filter(x => Array.isArray(x) && isInt(x[0], 0, 79) && isInt(x[1], 1, 80) && x[1] > x[0] && isInt(x[2], 1, 1000)).map(x => ({ b0: x[0], b1: x[1], k: x[2], c: isInt(x[3], 0, 3) ? x[3] : 0 })), d: isInt(o.so[3], 0, 100) ? o.so[3] : 50, a: isInt(o.so[4], 0, 100) ? o.so[4] : 50, n: isInt(o.so[5], 1, 4) ? o.so[5] : 1, m: isInt(o.so[6], 0, 10) ? o.so[6] : 0, k: cleanTaste(o.so[7]), r: cleanRec(o.so[8]) } : undefined,
       locks: (Array.isArray(o.lk) ? o.lk : []).filter(i => isInt(i, 0, bars.length - 1)).reduce((a, i) => { a[i] = true; return a; }, new Array(bars.length).fill(false))
     };
   } catch (e) { return null; }
@@ -5501,8 +5585,8 @@ if ($('ptone')) $('ptone').addEventListener('change', () => {
 $('o-loop').addEventListener('change', () => { const s = session; if (!s || s.recN || $('o-loop').checked) return; const so = soloCurrent(), N = so && $('o-solo').checked ? so.N : 1; s.passes = Math.max(1, Math.ceil(Math.max(0.001, s.ctx.currentTime - s.t0) / (s.total * N))) * N; });
 
 /* ---------- assolo: interfaccia e suono ---------- */
-/* soloMot: 9 = A frasi anche in 3/4 (v116), 8 = frasi per funzione armonica, idea tra i giri e gusti (v114), 7 = repertorio di frasi allargato (v113), 6 = anche note comuni (v111), 5 = anche meno note ribattute (v110), 4 = anche arco dell'assolo (v109), 3 = anche terzine e semicrome (v108), 2 = motivi e legature (v107), 1 = solo motivi (v105), 0 = assolo salvato con una versione precedente */
-state.soloBump = 0; state.soloMot = 9; state.soloTaste = {}; state.taste = {}; state.solo = null; state.soloOn = false; state.soloPatch = []; state.soloSel = null; state.soloRec = null; state.recAudio = null;
+/* soloMot: 10 = densità e avventura trasformano le frasi invece di sceglierne altre (v122), 9 = A frasi anche in 3/4 (v116), 8 = frasi per funzione armonica, idea tra i giri e gusti (v114), 7 = repertorio di frasi allargato (v113), 6 = anche note comuni (v111), 5 = anche meno note ribattute (v110), 4 = anche arco dell'assolo (v109), 3 = anche terzine e semicrome (v108), 2 = motivi e legature (v107), 1 = solo motivi (v105), 0 = assolo salvato con una versione precedente */
+state.soloBump = 0; state.soloMot = 10; state.soloTaste = {}; state.taste = {}; state.solo = null; state.soloOn = false; state.soloPatch = []; state.soloSel = null; state.soloRec = null; state.recAudio = null;
 function soloSeedNow() { return ((((state.spec && state.spec.seed) || 1) * 31 + state.soloBump * 7919) >>> 0) || 1; }
 function soloMake() {
   if (!state.audio || !state.soloOn) { state.solo = null; return; }
@@ -5729,8 +5813,8 @@ $('solobtn').addEventListener('click', () => {
   const had = state.soloOn, r = histNew(), h = r.h;
   if (r.fresh && had) h.list.push({ b: state.soloBump, m: state.soloMot, k: state.soloTaste, r: state.soloRec, p: state.soloPatch, n: ++h.cnt });
   state.soloRec = null;
-  state.soloOn = true; state.soloMot = 9; state.soloTaste = Object.assign({}, state.taste); state.soloBump++; state.soloPatch = []; state.soloSel = null;
-  h.list.push({ b: state.soloBump, m: 9, k: state.soloTaste, p: [], n: ++h.cnt }); h.i = h.list.length - 1;
+  state.soloOn = true; state.soloMot = 10; state.soloTaste = Object.assign({}, state.taste); state.soloBump++; state.soloPatch = []; state.soloSel = null;
+  h.list.push({ b: state.soloBump, m: 10, k: state.soloTaste, p: [], n: ++h.cnt }); h.i = h.list.length - 1;
   if (h.list.length > 12) { h.list.shift(); h.i--; }
   renderSolo(); if (state.playing) startPlayback();
 });
@@ -6126,7 +6210,7 @@ $('tastereset').addEventListener('click', () => { state.taste = {}; tasteSave();
 [['soloden', 'soloden-v'], ['soloadv', 'soloadv-v']].forEach(([id, out]) => {
   const el = $(id), show = () => { $(out).textContent = el.value < 35 ? 'meno' : el.value > 65 ? 'più' : 'normale'; };
   el.addEventListener('input', show); show();
-  el.addEventListener('change', () => { if (state.soloOn) { renderSolo(); if (state.playing) startPlayback(); } });
+  el.addEventListener('change', () => { if (state.soloOn) { if (state.soloMot === 9) state.soloMot = 10; renderSolo(); if (state.playing) startPlayback(); } });
 });
 
 $('solovol').addEventListener('input', () => {
