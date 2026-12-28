@@ -798,7 +798,7 @@ body.kbon{padding-bottom:150px}
       <div class="field"><label for="solostyle">Stile dell&rsquo;assolo</label>
           <select id="solostyle"><option value="frasi" selected>A frasi</option><option value="misto">Misto</option><option value="bebop">Bebop</option><option value="melodico">Melodico</option></select></div>
       <div class="field"><label for="stone">Strumento</label>
-          <select id="stone"><option value="sax">Sax</option><option value="saxr">Sax vero (campioni)</option><option value="piano">Pianoforte</option><option value="flute">Flauto</option><option value="vibe">Vibrafono</option></select></div>
+          <select id="stone"><option value="saxr" selected>Sax vero (campioni)</option><option value="sax">Sax</option><option value="piano">Pianoforte</option><option value="flute">Flauto</option><option value="vibe">Vibrafono</option></select></div>
       <div class="field"><label for="solochor">Giri</label>
           <select id="solochor"><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option></select></div>
     </div>
@@ -6121,6 +6121,9 @@ function breathReal(ctx, dest, L) {
   });
 }
 const SAXR_LEV = 0.56;
+
+/* e' il suono predefinito: i campioni si preparano poco dopo l'apertura; se non si puo', resta il sax sintetico */
+if (typeof SAX_DATA !== 'undefined') setTimeout(() => loadSaxReal().catch(() => { if ($('stone').value === 'saxr') $('stone').value = 'sax'; }), 600);
 
 /* suono dell'assolo */
 function leadNote(ctx, dest, when, dur, midi, vel, a) {
