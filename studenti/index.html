@@ -5818,9 +5818,9 @@ function soloVol() { if (SU_on()) return 0; const e = document.getElementById('s
 /* volumi di piano, basso e batteria: 50 = 100%, 0 = muto. Le caselle nascoste dicono solo se lo strumento suona */
 const VOLS = { 'v-piano': ['o-piano', 'kbus', 1], 'v-bass': ['o-bass', 'bbus', 1], 'v-drums': ['o-drums', 'dbus', 0.85] };
 function baseVol(id) { const [o, , g] = VOLS[id], e = document.getElementById(id); return document.getElementById(o).checked ? g * (e ? +e.value / 50 : 1) : 0; }
-/* su telefono e tablet chiedo una riserva audio piu' ampia: meglio un attimo di ritardo che un suono spezzato */
+/* su telefono e tablet chiedo una riserva audio piu' ampia: meglio un attimo di ritardo che un suono spezzato. Su Android 'playback' vale solo 20 ms: ne chiedo 60 */
 const touchDev = (navigator.maxTouchPoints || 0) > 0;
-function newCtx(AC) { try { return touchDev ? new AC({ latencyHint: 'playback' }) : new AC(); } catch (e) { return new AC(); } }
+function newCtx(AC) { try { return touchDev ? new AC({ latencyHint: /Android/i.test(navigator.userAgent) ? 0.06 : 'playback' }) : new AC(); } catch (e) { return new AC(); } }
 function ensureCtx() {
   if (!actx) {
     const AC = window.AudioContext || window.webkitAudioContext;
@@ -6051,7 +6051,16 @@ function drumHit(ctx, dest, when, note, vel, dur) {
   else noiseBurst(ctx, dest, when, 7500, 9500, 0.8, 0.06 * v, 0.06);
 }
 /* le note si accendono poco prima di servire (LOOK secondi), non tutte all'inizio: il motore audio tiene in vita solo quelle vicine */
-const LOOK = 1.8, LOOK_BG = 10;
+const LOOK = 1.8;
+/* da nascosti l'anticipo e' il minimo che basta: ogni nota gia' consegnata pesa sul processore, che in secondo piano va piano (10 s = il doppio del lavoro, e il suono gracchia).
+   L'orologio e' un Worker, che i browser non rallentano; se non c'e', si misura ogni quanto arriva davvero il turno e ci si regola su quello */
+let bgGap = 1;
+function lookBg() { return Math.min(10, Math.max(2.5, bgGap * 2 + 1.2)); }
+function bgClock(s) {
+  s.timer = setInterval(pump, 250);
+  try { const u = URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),250)'], { type: 'text/javascript' })), w = new Worker(u); w.onmessage = () => { if (document.hidden && session === s) pump(); }; w.onerror = () => { /* si resta sull'orologio normale */ }; s.wk = w; s.wu = u; } catch (e) { /* idem */ }
+}
+function bgClockOff(s) { clearInterval(s.timer); if (s.wk) { s.wk.terminate(); URL.revokeObjectURL(s.wu); s.wk = null; } }
 /* tiene nota delle sorgenti accese in anticipo, per poterle togliere se il tempo cambia */
 function trackSources(ctx) {
   if (ctx._tracked) return; ctx._tracked = true;
@@ -6077,7 +6086,9 @@ const endBar = s => state.audio.bpb * s.spb;
 const endMin = s => endBar(s) + 0.8;                               /* chi chiede il finale piu' tardi di cosi' lo avra' al giro dopo */
 function pump() {
   const s = session; if (!s || !s.q) return;
-  autoTempo(s); const now = s.ctx.currentTime, hid = document.hidden, lim = now + (hid ? LOOK_BG : LOOK), pre = hid ? LOOK_BG + 2.5 : 4.5;
+  autoTempo(s); const now = s.ctx.currentTime, hid = document.hidden;
+  if (hid) { if (s.hp != null) bgGap = Math.max(now - s.hp, bgGap * 0.97); s.hp = now; } else s.hp = null;
+  const LOOK_BG = lookBg(), lim = now + (hid ? LOOK_BG : LOOK), pre = hid ? LOOK_BG + 2.5 : 4.5;
   if (hid && s.endAt && now > s.endAt) { stopPlayback(); return; }                        /* da nascosti lo schermo non si ridisegna: la fine si controlla qui */
   if (s.last != null) { while (s.scheduled <= s.last && now - s.t0 > s.scheduled * s.total - pre) { schedulePass(s, s.scheduled); s.scheduled++; } if (!s.endAt && s.scheduled > s.last && now - s.t0 > (s.last + 1) * s.total - endBar(s) - (hid ? LOOK_BG + 0.6 : 0.5)) schedEnd(s); }
   else if (s.recN || !$('o-loop').checked) { while (s.scheduled < s.passes && now - s.t0 > s.scheduled * s.total - pre) { schedulePass(s, s.scheduled); s.scheduled++; } }
@@ -6203,7 +6214,7 @@ function startPlayback() {
   trackSources(ctx); delete state.audio._cls;
   session = { cls: {}, vars: {}, path: {}, live: [], recN, vis: [], vkb: [], vbs: [], q: [], ctx, master, hpm, hpm2, comp, pbus, sbus, kbus, kwet, kwetS, bbus, dbus, bpm, spb, from, to, clicks, pre, step: M.step, total: (to - from) * M.bpb * spb, t0: start + pre + introD - seekS, introD, inFrom, start, skip: seekN ? start - 0.02 : 0, passes: recN || sing, scheduled: pass0 + 1, raf: 0 };
   if (!recN) { session.loop = SU_on() && !!loopRange(); const n = SU_on() && !session.loop ? SU.giri : 0; session.p0 = pass0; Object.assign(session, autoInit()); session.tp = pass0; if (n) session.last = pass0 + n - 1; else if (!$('o-loop').checked) session.last = Math.max(sing, pass0 + 1) - 1; }
-  session.timer = setInterval(pump, 250);
+  bgClock(session);
   try { if (introD) schedulePass(Object.assign(Object.create(session), { from: inFrom, to: from, t0: session.t0 - introD, total: introD }), 0); schedulePass(session, pass0); pump(); } catch (err) { setStatus('Errore audio: ' + (err && err.message ? err.message : err)); }
   state.playing = true; state.paused = false; playIcon();
   $('stopbtn').disabled = false; $('playbtn').classList.add('on');
@@ -6211,7 +6222,7 @@ function startPlayback() {
 }
 function stopPlayback() {
   if (session) {
-    cancelAnimationFrame(session.raf); clearInterval(session.timer); session.q = [];
+    cancelAnimationFrame(session.raf); bgClockOff(session); session.q = [];
     const { ctx, master, hpm, hpm2, comp } = session;
     master.gain.cancelScheduledValues(ctx.currentTime);
     master.gain.setTargetAtTime(0, ctx.currentTime, 0.015);
@@ -6293,7 +6304,7 @@ function highlight(beat, from, pass) {
 }
 /* Play diventa Pausa mentre suona: l'orologio audio si ferma e riparte dallo stesso punto */
 /* ---------- in secondo piano ----------
-   Quando l'app non si vede, il telefono rallenta i suoi orologi: le note si preparano con dieci secondi d'anticipo.
+   Quando l'app non si vede, il telefono rallenta i suoi orologi: le note si preparano un po' piu' in anticipo (lookBg).
    Un <audio> che suona silenzio e i dati del brano (mediaSession) dicono al telefono che questa e' musica: compare fra i comandi della schermata di blocco e non viene messa a dormire */
 let bgEl = null;
 function bgSilence() {
