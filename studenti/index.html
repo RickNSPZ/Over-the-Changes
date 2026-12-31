@@ -2318,7 +2318,7 @@ function buildEvents(prog, from, to, bpm) {
   from = from == null ? 0 : from; to = to == null ? prog.nbars : to;
   const t0 = from * M.bpb, total = (to - from) * M.bpb;
   const piano = [], bass = [], drums = [];
-  const list = prog.chords.filter(c => c.bar >= from && c.bar < to);
+  const gest = { last: '' }, list = prog.chords.filter(c => c.bar >= from && c.bar < to);
   const ballad = isBallad(prog, bpm), plan = planFor(prog, bpm), mood = prog.mood || null, mn = mood ? mood.name : '', swing4 = feel === 'swing' && M.id === '4/4' && !ballad, off0 = mood ? mood.n * 37 : 0;
   /* con il basso in due la ballad cammina, e viceversa */
   const inTwo = ballad ? !(mn === 'spinta' || mn === 'colore') : swing4 && mn === 'due', hush = mn === 'leggero' ? 6 : mn === 'due' ? 4 : 0, push = mn === 'spinta' ? 6 : 0;
@@ -2336,7 +2336,8 @@ function buildEvents(prog, from, to, bpm) {
       if (dur <= 0.05) return;
       const rnd = ph.rnd, vv = ph.vv - hush + push;
       const use = ph.drop ? notes.slice(1) : notes;
-      if (dur > 0.9) use.forEach((n, i) => piano.push({ t: st + i * (ballad ? 0.055 : 0.03), d: dur - i * (ballad ? 0.055 : 0.03), notes: [n], v: vv - (i === 0 ? 0 : 4) - (ballad ? 3 : 0) }));
+      if (ballad) balladChord(prog, ch, k, Math.max(0, st), dur, use, vv - 3, piano, gest);
+      else if (dur > 0.9) use.forEach((n, i) => piano.push({ t: st + i * 0.01, d: dur - i * 0.01, notes: [n], v: vv - (i === 0 ? 0 : 4) }));
       else piano.push({ t: Math.max(0, st + (rnd - 0.5) * 0.04 + 0.02 * (h > 0)), d: dur, notes: use, v: vv });
     });
     if (inTwo) { balladBass(ch, nx || prog.chords[0], t, prog, bass); return; }
@@ -2395,6 +2396,23 @@ function buildEvents(prog, from, to, bpm) {
   return { piano, bass, drums, total };
 }
 
+/* ---------- ballad: il piano ----------
+   Ogni accordo ha un gesto, scelto secondo il punto del brano: di solito le note insieme, con la voce alta che canta; a volte prima la mano sinistra e poi la destra,
+   una voce che si muove a meta', un'eco all'ottava. L'arpeggiato resta un colore raro (inizio di sezione, fine frase) e mai due gesti speciali uguali di fila */
+function balladChord(prog, ch, k, t, d, tones, v, piano, st) {
+  const N = tones.slice().sort((a, b) => a - b), top = N[N.length - 1], x = (hash3(prog.spec.seed | 0, ch.bar * 7 + ch.ci, k + 31) % 1000) / 1000, y = (hash3(prog.spec.seed | 0, ch.bar * 11 + ch.ci, k + 57) % 1000) / 1000;
+  const head = k === 0 && ch.ci === 0 && (ch.bar === 0 || (prog.sections || []).some(s => s.start === ch.bar)), tail = k === 0 && ch.bar % 8 === 7;
+  const put = (n, dt, dd, vv) => piano.push({ t: t + dt, d: Math.max(0.15, dd), notes: [n], v: Math.max(24, Math.min(110, Math.round(vv))) });
+  const block = (L, dt, dd, vv) => L.forEach((n, i) => put(n, dt + ((i * 7 + ch.bar) % 3) * 0.006, dd, vv + (n === top ? 5 : i === 0 ? 0 : -6)));
+  let g = 'insieme';
+  if (head && y < 0.45 || tail && y < 0.25 || x < 0.015) g = 'arpeggio'; else if (d >= 1.7 && N.length > 2) g = x < 0.27 ? 'mani' : x < 0.43 ? 'voce' : d >= 2.4 && x < 0.55 ? 'eco' : 'insieme';
+  if (g !== 'insieme' && g === st.last) g = 'insieme'; st.last = g;
+  if (g === 'arpeggio') { N.forEach((n, i) => put(n, i * 0.085, d - i * 0.085, v + (n === top ? 3 : -3))); return; }
+  if (g === 'mani') { const c = Math.ceil(N.length / 2), w = d >= 2.4 && y < 0.4 ? 1 : 2 / 3; block(N.slice(0, c), 0, d, v - 2); block(N.slice(c), w, d - w, v - 4); return; }
+  block(N, 0, d, v);
+  if (g === 'voce') { const w = d >= 2.8 ? 2 : d >= 2.4 ? 5 / 3 : 1, L = y < 0.5 ? [top] : N.slice(-2); L.forEach(n => put(n, w, d - w, v - 16)); }
+  if (g === 'eco') { const hi = N.map(n => n + 12).filter(n => n > top && n <= 86); if (hi.length) { const w = d >= 3.3 ? 2 : 1.5; put(hi[hi.length - 1], w, d - w, v - 20); if (y < 0.45 && hi.length > 1) put(hi[hi.length - 2], w + 2 / 3, d - w - 2 / 3, v - 24); } }
+}
 /* ---------- ballad: basso in due, spazzole ---------- */
 function balladBass(ch, nx, t, prog, bass) {
   const b = ch.beats, root = ch.bassLine[0], L = ch.bassLine, T = ch.bassT, seed = prog.spec.seed | 0, h = hash3(seed, ch.bar, ch.ci + 17) % 100, last = L[L.length - 1];
@@ -2413,14 +2431,16 @@ function balladBass(ch, nx, t, prog, bass) {
 /* 40 = sfregamento circolare (d = durata), 38 = colpetto, 51 = ride con la spazzola. Nel ponte (sezione B) si passa al piatto */
 function brushBar(prog, ab, o, drums, bar) {
   const M = prog.meter, n = M.bpb, sec = (prog.sections || []).filter(s => s.start <= bar).sort((a, b) => b.start - a.start)[0], md = prog.mood ? prog.mood.name : '', onRide = md === 'spinta' ? !(sec && sec.label === 'B') : !!sec && sec.label === 'B', J = x => (jit(ab * 9.1 + x * 3.7) - 0.5);
+  /* un cerchio ogni due movimenti (in 3/4 uno per battuta): le passate si sovrappongono e il fruscio non si ferma mai, si gonfia appena verso il 2 e il 4 */
+  if (n === 3) drums.push({ t: o, note: 40, v: Math.round(66 + J(0) * 6 - (onRide ? 10 : 0)), d: 3 }); else for (let k = 0; k < n; k += 2) drums.push({ t: o + k, note: 40, v: Math.round((k ? 70 : 66) + J(k) * 6 - (onRide ? 10 : 0)), d: 2 });
   for (let k = 0; k < n; k++) {
     const back = n === 3 ? k === 1 : k % 2 === 1;
-    drums.push({ t: o + k, note: 40, v: Math.round((back ? 74 : 60) + J(k) * 6 - (onRide ? 12 : 0)), d: 1 });
-    drums.push({ t: o + k + J(k + 7) * 0.02, note: onRide ? 51 : 38, v: Math.round((back ? 66 : 48) + J(k + 1) * 10) });
-    if (back) { drums.push({ t: o + k, note: 44, v: 84 }); if (n === 4 || jit(ab * 2.7) < 0.5) drums.push({ t: o + k + 2 / 3, note: onRide ? 51 : 38, v: Math.round(40 + J(k + 2) * 10) }); }
-    else drums.push({ t: o + k, note: 36, v: k === 0 ? 34 : 28 });
+    if (onRide) { drums.push({ t: o + k + J(k + 7) * 0.02, note: 51, v: Math.round((back ? 58 : 46) + J(k + 1) * 8) }); if (back && jit(ab * 2.7 + k) < 0.7) drums.push({ t: o + k + 2 / 3, note: 51, v: Math.round(36 + J(k + 2) * 8) }); }
+    else if (back) { drums.push({ t: o + k + J(k + 7) * 0.02, note: 38, v: Math.round(50 + J(k + 1) * 12) }); if (jit(ab * 2.7 + k) < 0.3) drums.push({ t: o + k + 2 / 3, note: 38, v: Math.round(33 + J(k + 2) * 8) }); }
+    else if (k && jit(ab * 4.1 + k) < 0.2) drums.push({ t: o + k, note: 38, v: Math.round(34 + J(k + 3) * 8) });
+    if (back) drums.push({ t: o + k, note: 44, v: 66 }); else drums.push({ t: o + k, note: 36, v: k === 0 ? 32 : 26 });
   }
-  if (bar % 8 === 7) drums.push({ t: o + n - 1 + 1 / 3, note: 38, v: 44 });
+  if (bar % 8 === 7) drums.push({ t: o + n - 1 + 1 / 3, note: 38, v: 38 });
 }
 /* ---------- finale: accordo di tonica tenuto. Tempi in movimenti dall'inizio del finale ---------- */
 function endHits(prog, bpm, cls) {
@@ -5880,15 +5900,16 @@ const DRUMS = {   /* [volume a intensita' 70, dB per punto, soglie dei livelli, 
 const ROCK = {   /* batteria pop: cassa e rullante in primo piano */
   36: [-32, 0.15, [60, 95], 0], 38: [-30, 0.14, [60, 92], -0.05], 37: [-32, 0.12, [80], -0.05], 42: [-39.5, 0.13, [50, 68], -0.3], 46: [-40, 0.12, [66], -0.3], 49: [-33, 0.1, [80], -0.35], 51: [-39, 0.12, [66], 0.3], 48: [-32.5, 0.12, [80], -0.2], 45: [-32.5, 0.12, [80], 0.1], 41: [-31.5, 0.12, [80], 0.3]
 };
+const STIR = -38.3;
 const BRUSH = { 38: [-34.5, 0.16, [46, 62], -0.08], 51: [-34, 0.14, [48, 62], 0.28], 49: [-37, 0.1, [], -0.35] };
 const brushOn = () => typeof state !== 'undefined' && !!state.audio && isBallad(state.audio, state.audio._cls || state.bpm);
-/* sfregamento circolare: un pezzo a caso del fruscio registrato, con il volume che sale e scende nel movimento */
+/* sfregamento circolare: un pezzo a caso del fruscio registrato. dur = durata di un cerchio; parte piano, si gonfia a meta' e si spegne dentro il cerchio dopo, cosi' non si sente l'inizio */
 function brushStir(ctx, dest, when, dur, vel) {
   const real = bandOn() && BAND.bufs && BAND.bufs.s[40], z = real ? bandPick('st', BAND.bufs.s[40][1]) : null, s = ctx.createBufferSource(), g = ctx.createGain();
-  s.buffer = z ? z.buf : getNoise(ctx); s.loop = !z; const pk = z ? Math.pow(10, (-33 + 0.16 * (vel - 70) - z.g) / 20) : 0.012 * vel / 70, len = dur * 1.12;
-  g.gain.setValueAtTime(pk * 0.18, when); g.gain.linearRampToValueAtTime(pk, when + dur * 0.38); g.gain.linearRampToValueAtTime(pk * 0.7, when + dur * 0.6); g.gain.linearRampToValueAtTime(0.0001, when + len);
-  if (z) s.connect(g); else { const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 3200; bp.Q.value = 0.5; s.connect(bp); bp.connect(g); }
-  g.connect(dest); s.start(when, z ? Math.random() * Math.max(0, z.buf.duration - len - 0.1) : Math.random() * 0.5); s.stop(when + len + 0.03);
+  s.buffer = z ? z.buf : getNoise(ctx); s.loop = !z; const len = dur * 1.42, room = z ? z.buf.duration - 0.1 : 99, end = Math.min(len, room), pk = z ? Math.pow(10, (STIR + 0.14 * (vel - 70) - z.g) / 20) : 0.008 * vel / 70, at = x => when + Math.min(x * dur, end * x / 1.42);
+  g.gain.setValueAtTime(0.0001, when); g.gain.linearRampToValueAtTime(pk * 0.62, at(0.3)); g.gain.linearRampToValueAtTime(pk, at(0.55)); g.gain.linearRampToValueAtTime(pk * 0.66, at(0.95)); g.gain.linearRampToValueAtTime(0.0001, at(1.42));
+  if (z) s.connect(g); else { const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1500; bp.Q.value = 0.5; s.connect(bp); bp.connect(g); }
+  g.connect(dest); s.start(when, z ? Math.random() * Math.max(0, z.buf.duration - end - 0.1) : Math.random() * 0.5); s.stop(when + end + 0.03);
 }
 const popOn = () => typeof state !== 'undefined' && !!state.audio && state.audio.feel === 'pop';   /* nel pop: basso elettrico e batteria piu' avanti */
 function drumReal(ctx, dest, when, note, vel) {
@@ -6030,15 +6051,16 @@ function schedEnd(s) {
 function askEnd() {
   const s = session; if (!s || s.recN || s.endAt) return false;
   const el = s.ctx.currentTime - s.t0, cur = Math.max(0, Math.floor(el / s.total)), left = (cur + 1) * s.total - el; s.last = left < 3 ? cur + 1 : cur; s.asked = true;
-  const lim = s.t0 + (s.last + 1) * s.total - 0.05; if (s.scheduled > s.last + 1) { s.q = s.q.filter(x => x.w < lim); s.scheduled = s.last + 1; pathCut(s); } pump(); return true;
+  const lim = s.t0 + (s.last + 1) * s.total - 0.05; if (s.scheduled > s.last + 1) { s.q = s.q.filter(x => x.w < lim); s.scheduled = s.last + 1; } pathCut(s); pump(); return true;
 }
 /* il giro numero n come lo suona la band: in Suona cambia ogni volta (scelta "Accompagnamento"), altrove e' sempre quello scritto */
 function varLevel() { return SU_on() && $('su-var') ? +$('su-var').value : 0; }
 function pathCut(s) { Object.keys(s.path).forEach(k => { if (+k >= s.scheduled) delete s.path[k]; }); }
+function chorusMood(s, n) { const p0 = s.p0 || 0; return s.path[n] || (s.path[n] = moodAt(n - p0, s.last != null ? s.last - p0 + 1 : 0)); }
 function chorusProg(s, n) {
   const lv = s.recN ? 0 : varLevel(); if (!n || !lv) return state.audio;
   /* il carattere si sceglie quando il giro viene preparato, sapendo quanti giri mancano in quel momento, e poi resta quello */
-  const p0 = s.p0 || 0, m = s.path[n] || (s.path[n] = moodAt(n - p0, s.last != null ? s.last - p0 + 1 : 0)); if (!m) return state.audio; const k = n + ':' + lv + m;
+  const m = chorusMood(s, n); if (!m) return state.audio; const k = n + ':' + lv + m;
   if (!s.vars[k]) { const v = chorusVar(state.spec, n, lv, m); s.vars[k] = finalize(v.spec); s.vars[k].mood = v.mood; }
   return s.vars[k];
 }
@@ -6168,7 +6190,7 @@ function highlight(beat, from, pass) {
     state.sel = curChord; drawSelection();
     if (oldBar !== curBar) { const mm = document.querySelector('.measure.open'); if (mm) mm.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
   }
-  document.querySelectorAll('.measure').forEach(m => m.classList.toggle('on', +m.dataset.bar === curBar)); cgPlay(curBar); if (typeof suNow === 'function') { suChorus(pass || 0); suNow(curBar); }
+  document.querySelectorAll('.measure').forEach(m => m.classList.toggle('on', +m.dataset.bar === curBar)); cgPlay(curBar); if (typeof suNow === 'function') { suChorus(pass || 0, curBar); suNow(curBar); }
   document.querySelectorAll('.chord').forEach(c => c.classList.toggle('now', +c.dataset.i === curChord));
   const so = typeof soloCurrent === 'function' ? soloCurrent() : null, ch = so && so.N ? (pass || 0) % so.N : 0;
   document.querySelectorAll('.sbhit').forEach(r => {
