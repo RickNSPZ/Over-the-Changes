@@ -2209,9 +2209,15 @@ function isBallad(prog, bpm) { return prog.feel === 'swing' && (prog.meter.id ==
    Il primo giro e' quello scritto. Dopo, ogni giro ha un carattere suo (mood) e note nuove; col livello 2 anche qualche accordo sostituito.
    Il numero degli accordi non cambia mai, quindi la griglia e il cursore restano validi. */
 const MOODS = ['nuovo', 'due', 'spinta', 'leggero', 'colore'];
-function chorusVar(spec, n, level) {
+/* percorso dei giri: n = quanti ne sono gia' passati, total = quanti saranno (0 = senza fine). Piace a Riccardo con 6 giri: base, nuovo, due, spinta, leggero, colore.
+   La chiusura ('colore') tocca solo all'ultimo giro; con tanti giri si ripete l'onda di quattro, e l'ultima onda, se non e' intera, perde l'inizio */
+function moodAt(n, total) {
+  if (n < 1) return null; const W = MOODS.slice(0, 4); if (!total) return W[(n - 1) % 4]; if (n >= total - 1) return 'colore';
+  const m = total - 2, full = m - m % 4, k = n - 1; return k < full ? W[k % 4] : [[], ['spinta'], ['due', 'spinta'], ['due', 'spinta', 'leggero']][m % 4][k - full];
+}
+function chorusVar(spec, n, level, mname) {
   if (!n || !level) return { spec, mood: null };
-  const sp = clone(spec), seed = ((spec.seed | 0) + n * 104729) >>> 0, rng = mulberry32(seed ^ 0x5bd1e995), name = MOODS[(n - 1) % MOODS.length];
+  const sp = clone(spec), seed = ((spec.seed | 0) + n * 104729) >>> 0, rng = mulberry32(seed ^ 0x5bd1e995), name = mname || MOODS[(n - 1) % MOODS.length];
   sp.seed = seed; sp.solo = undefined; const mood = { name, n, level };
   if (sp.vox === 'rootless') sp.vox = name === 'nuovo' || name === 'spinta' ? 'mixed' : name === 'colore' ? 'quartal' : 'rootless';
   if (level < 2 || (STYLES[spec.style] || {}).feel === 'pop') return { spec: sp, mood };
@@ -6151,13 +6157,16 @@ function schedEnd(s) {
 function askEnd() {
   const s = session; if (!s || s.recN || s.endAt) return false;
   const el = s.ctx.currentTime - s.t0, cur = Math.max(0, Math.floor(el / s.total)), left = (cur + 1) * s.total - el; s.last = left < 3 ? cur + 1 : cur; s.asked = true;
-  const lim = s.t0 + (s.last + 1) * s.total - 0.05; if (s.scheduled > s.last + 1) { s.q = s.q.filter(x => x.w < lim); s.scheduled = s.last + 1; } pump(); return true;
+  const lim = s.t0 + (s.last + 1) * s.total - 0.05; if (s.scheduled > s.last + 1) { s.q = s.q.filter(x => x.w < lim); s.scheduled = s.last + 1; pathCut(s); } pump(); return true;
 }
 /* il giro numero n come lo suona la band: in Suona cambia ogni volta (scelta "Accompagnamento"), altrove e' sempre quello scritto */
 function varLevel() { return SU_on() && $('su-var') ? +$('su-var').value : 0; }
+function pathCut(s) { Object.keys(s.path).forEach(k => { if (+k >= s.scheduled) delete s.path[k]; }); }
 function chorusProg(s, n) {
-  const lv = s.recN ? 0 : varLevel(); if (!n || !lv) return state.audio; const k = n + ':' + lv;
-  if (!s.vars[k]) { const v = chorusVar(state.spec, n, lv); s.vars[k] = finalize(v.spec); s.vars[k].mood = v.mood; }
+  const lv = s.recN ? 0 : varLevel(); if (!n || !lv) return state.audio;
+  /* il carattere si sceglie quando il giro viene preparato, sapendo quanti giri mancano in quel momento, e poi resta quello */
+  const p0 = s.p0 || 0, m = s.path[n] || (s.path[n] = moodAt(n - p0, s.last != null ? s.last - p0 + 1 : 0)); if (!m) return state.audio; const k = n + ':' + lv + m;
+  if (!s.vars[k]) { const v = chorusVar(state.spec, n, lv, m); s.vars[k] = finalize(v.spec); s.vars[k].mood = v.mood; }
   return s.vars[k];
 }
 function schedulePass(s, passIndex) {
@@ -6207,7 +6216,7 @@ function startPlayback() {
   const pre = clicks * M.step * spb;
   for (let k = 0; k < clicks; k++) drumHit(ctx, master, start + k * M.step * spb, 37, k === 0 ? 118 : 90);
   trackSources(ctx); delete state.audio._cls;
-  session = { cls: {}, vars: {}, live: [], recN, vis: [], vkb: [], vbs: [], q: [], ctx, master, hpm, hpm2, comp, pbus, sbus, kbus, kwet, kwetS, bbus, dbus, bpm, spb, from, to, clicks, pre, step: M.step, total: (to - from) * M.bpb * spb, t0: start + pre + introD - seekS, introD, inFrom, start, skip: seekN ? start - 0.02 : 0, passes: recN || sing, scheduled: pass0 + 1, raf: 0 };
+  session = { cls: {}, vars: {}, path: {}, live: [], recN, vis: [], vkb: [], vbs: [], q: [], ctx, master, hpm, hpm2, comp, pbus, sbus, kbus, kwet, kwetS, bbus, dbus, bpm, spb, from, to, clicks, pre, step: M.step, total: (to - from) * M.bpb * spb, t0: start + pre + introD - seekS, introD, inFrom, start, skip: seekN ? start - 0.02 : 0, passes: recN || sing, scheduled: pass0 + 1, raf: 0 };
   if (!recN) { const n = SU_on() ? SU.giri : 0; session.p0 = pass0; if (n) session.last = pass0 + n - 1; else if (!$('o-loop').checked) session.last = Math.max(sing, pass0 + 1) - 1; }
   session.timer = setInterval(pump, 250);
   try { if (introD) schedulePass(Object.assign(Object.create(session), { from: inFrom, to: from, t0: session.t0 - introD, total: introD }), 0); schedulePass(session, pass0); pump(); } catch (err) { setStatus('Errore audio: ' + (err && err.message ? err.message : err)); }
@@ -8056,8 +8065,8 @@ function suFit() {
 }
 /* accordi sostituiti in questo giro (accompagnamento "Cambia di piu'"): si vedono colorati al posto di quelli scritti */
 function suChorus(n) {
-  if (!suReady) return; SU.pass = n; suGiro(); if (!SU.on) return; const lv = session && !session.recN ? varLevel() : 0, k = lv === 2 && n ? n + ':2' : ''; if (SU.cho === k) return; SU.cho = k;
-  SU.V = k ? finalize(chorusVar(state.spec, n, 2).spec, { shift: state.shift }) : null; const base = state.prog, V = SU.V;
+  if (!suReady) return; SU.pass = n; suGiro(); if (!SU.on) return; const lv = session && !session.recN ? varLevel() : 0, m = lv === 2 && n && session.path[n] || '', k = m ? n + ':2' + m : ''; if (SU.cho === k) return; SU.cho = k;
+  SU.V = k ? finalize(chorusVar(state.spec, n, 2, m).spec, { shift: state.shift }) : null; const base = state.prog, V = SU.V;
   if (SU.view === 'c') { SU.row = -1; suLeg(SU.bar); return; }
   document.querySelectorAll('.su-c').forEach(b => { const i = +b.dataset.i, c = base.chords[i], v = V ? V.chords[i] : c, d = !!V && chordText(v) !== chordText(c); if (!d && !b.classList.contains('var')) return; b.classList.toggle('var', d); b.querySelector('.sym').innerHTML = symHTML(d ? v : c); });
   suFit();
@@ -8133,7 +8142,7 @@ function suGiri(n) {
   SU.giri = Math.max(0, Math.min(99, n || 0)); LS.set('changes-giri', String(SU.giri)); const s = session;
   if (s && !s.recN && !s.endAt) {                                                          /* in corsa: mai meno del giro che si sta suonando (o del prossimo, se mancano meno di tre secondi) */
     const el = s.ctx.currentTime - s.t0, cur = Math.max(0, Math.floor(el / s.total)), left = (cur + 1) * s.total - el; s.asked = false; s.last = SU.giri ? Math.max(cur + (left < 3 ? 1 : 0), (s.p0 || 0) + SU.giri - 1) : null;
-    if (s.last != null && s.scheduled > s.last + 1) { const lim = s.t0 + (s.last + 1) * s.total - 0.05; s.q = s.q.filter(x => x.w < lim); s.scheduled = s.last + 1; }
+    if (s.last != null && s.scheduled > s.last + 1) { const lim = s.t0 + (s.last + 1) * s.total - 0.05; s.q = s.q.filter(x => x.w < lim); s.scheduled = s.last + 1; pathCut(s); }
   }
   suGiro();
 }
