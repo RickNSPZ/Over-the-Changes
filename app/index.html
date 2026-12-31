@@ -2282,7 +2282,9 @@ function jit(n) { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x -
 function buildEvents(prog, from, to, bpm) {
   const M = prog.meter, feel = prog.feel;
   const out = pianoOut(prog, bpm);
-  if (feel === 'pop') { const E = popBand(prog, from == null ? 0 : from, to == null ? prog.nbars : to, bpm || prog.bpm || 96), f0 = from || 0; if (out) E.piano = E.piano.filter(e => { const b = f0 + (e.t + 0.02) / M.bpb; return b < out[0] || b >= out[1]; }); return E; }
+  if (feel === 'pop') { const E = popBand(prog, from == null ? 0 : from, to == null ? prog.nbars : to, bpm || prog.bpm || 96), f0 = from || 0; if (out) E.piano = E.piano.filter(e => { const b = f0 + (e.t + 0.02) / M.bpb;
+      if (Math.floor(b) === out[0] && out[1] - out[0] > 3 && b - out[0] < 0.1) { const c = prog.chords.find(x => x.bar === out[0]); e.d = (c ? c.beats : M.bpb) * 0.95; e.v = Math.max(30, e.v - 18); return true; }      /* esce con un accordo tenuto */
+      if (b >= out[1] && b < out[1] + 2) e.v = Math.max(30, e.v - (b < out[1] + 1 ? 9 : 4)); return b < out[0] || b >= out[1]; }); if (out) upMark(E, out, f0, M.bpb); return E; }
   from = from == null ? 0 : from; to = to == null ? prog.nbars : to;
   const t0 = from * M.bpb, total = (to - from) * M.bpb;
   const piano = [], bass = [], drums = [];
@@ -2296,13 +2298,20 @@ function buildEvents(prog, from, to, bpm) {
     const nx = list[li + 1];
     const clipTo = nx && nx.ant ? end - 0.5 - 0.03 : end;
     const anticipated = ch.ant && li > 0;
-    if (!(out && ch.bar >= out[0] && ch.bar < out[1])) (plan.get(ch) || []).forEach(ph => {
+    /* il piano esce lasciando un accordo tenuto e rientra con un tocco leggero la battuta prima, poi due battute piu' piano */
+    const inOut = out && ch.bar >= out[0] && ch.bar < out[1], soft = out && ch.bar >= out[1] && ch.bar < out[1] + 2 ? (ch.bar === out[1] ? 9 : 4) : 0;
+    if (inOut && out[1] - out[0] > 3) {
+      const last = !nx || nx.bar !== ch.bar, up = notes.slice(-3);
+      if (ch.bar === out[0] && ch.ci === 0) up.forEach((n, i) => piano.push({ t: t + i * 0.012, d: ch.beats * 0.96, notes: [n], v: (ballad ? 56 : 62) + (i === up.length - 1 ? 4 : -3) }));
+      else if (ch.bar === out[1] - 1 && last) { const h = ch.beats >= 3 ? (feel === 'swing' && !ballad ? 1 + 2 / 3 : 2) : ch.beats >= 2 ? 1 : 0; up.slice(-2).forEach((n, i) => piano.push({ t: t + h + i * 0.012, d: Math.max(0.4, ch.beats - h - 0.15), notes: [n], v: ballad ? 48 : 54 })); }
+    }
+    if (!inOut) (plan.get(ch) || []).forEach(ph => {
       const h = ph.h, k = ph.k;
       let st = t + h, dur = ph.d;
       if (k === 0 && anticipated) { st -= 0.5; dur += 0.5; }
       dur = Math.min(dur, clipTo - st);
       if (dur <= 0.05) return;
-      const rnd = ph.rnd, vv = ph.vv - hush + push;
+      const rnd = ph.rnd, vv = ph.vv - hush + push - soft;
       const use = ph.drop ? notes.slice(1) : notes;
       if (ballad) balladChord(prog, ch, k, Math.max(0, st), dur, use, vv - 3, piano, gest);
       else if (dur > 0.9) use.forEach((n, i) => piano.push({ t: st + i * 0.01, d: dur - i * 0.01, notes: [n], v: vv - (i === 0 ? 0 : 4) }));
@@ -2361,8 +2370,11 @@ function buildEvents(prog, from, to, bpm) {
     }
   }
   drums.forEach((e, i) => { if (feel !== 'funk') { e.t = Math.max(0, e.t + (jit(i * 1.7 + 3) - 0.5) * 0.03); } e.v = Math.max(1, Math.min(127, e.v + Math.round((jit(i * 2.3 + 9) - 0.5) * 8))); });
+  if (out) upMark({ bass, drums }, out, from, M.bpb);
   return { piano, bass, drums, total };
 }
+/* senza il piano, basso e batteria stanno un filo piu' avanti (il volume lo mette chi suona: UP in ui2.js) */
+function upMark(E, out, f0, bpb) { [E.bass, E.drums].forEach(L => L.forEach(e => { const b = f0 + (e.t + 0.05) / bpb; if (b >= out[0] && b < out[1]) e.up = 1; })); }
 
 /* ---------- ballad: il piano ----------
    Ogni accordo ha un gesto, scelto secondo il punto del brano: di solito le note insieme, con la voce alta che canta; a volte prima la mano sinistra e poi la destra,
@@ -6190,6 +6202,9 @@ function askEnd() {
   const el = s.ctx.currentTime - s.t0, cur = Math.max(0, Math.floor(el / s.total)), left = (cur + 1) * s.total - el; s.last = left < 3 ? cur + 1 : cur; s.asked = true;
   const lim = s.t0 + (s.last + 1) * s.total - 0.05; if (s.scheduled > s.last + 1) { s.q = s.q.filter(x => x.w < lim); s.scheduled = s.last + 1; } pathCut(s); pump(); return true;
 }
+/* basso e batteria un filo piu' forti (1,5 dB) mentre il piano tace */
+const UP = 1.19;
+function upBus(s, k) { const n = k + 'Up'; if (!s[n]) { s[n] = s.ctx.createGain(); s[n].gain.value = UP; s[n].connect(s[k]); } return s[n]; }
 /* il giro numero n come lo suona la band: in Suona cambia ogni volta (scelta "Accompagnamento"), altrove e' sempre quello scritto */
 function varLevel() { return SU_on() && $('su-var') ? +$('su-var').value : 0; }
 function pathCut(s) { Object.keys(s.path).forEach(k => { if (+k >= s.scheduled) delete s.path[k]; }); }
@@ -6213,9 +6228,9 @@ function schedulePass(s, passIndex) {
   if (so0 && $('o-solo').checked && (!$('o-follow') || $('o-follow').checked)) ev = followSolo(ev, so0, state.audio, s.from, s.to, cho, bpmN, true);
   if (!nobase) { const see = (L, e, m) => { const w = t0 + e.t * spb; if (!s.skip || w >= s.skip) L.push({ w, d: e.d * spb, m }); }; ev.piano.forEach(e => see(s.vkb, e, e.notes)); ev.bass.forEach(e => see(s.vbs, e, [e.note])); [s.vkb, s.vbs].forEach(L => L.sort((a, b) => a.w - b.w)); }   /* per la tastiera: che cosa suona e quando */
   if (!nobase) ev.piano.forEach(e => put(t0 + e.t * spb, late => e.notes.forEach(n => pianoNote(s.ctx, s.kbus || s.pbus, t0 + e.t * spb + late, e.d * spb, n, e.v))));
-  if (!nobase) ev.bass.forEach(e => put(t0 + e.t * spb, late => bassNote(s.ctx, s.bbus || s.master, t0 + e.t * spb + late, e.d * spb, e.note, e.v)));
+  if (!nobase) ev.bass.forEach(e => put(t0 + e.t * spb, late => bassNote(s.ctx, e.up && s.bbus ? upBus(s, 'bbus') : s.bbus || s.master, t0 + e.t * spb + late, e.d * spb, e.note, e.v)));
   { const so = $('o-solo').checked || nobase ? so0 : null; if (so && recPlayable(so, s.spb)) { const o = (s.from + cho * so.nbOne) * state.audio.bpb * spb; const w0 = Math.max(t0, s.skip || 0), sk = w0 - t0; if (sk < s.total) put(w0, late => recPlay(s, w0 + late, o + sk + late, s.total - sk - late)); const e0 = (s.from + cho * so.nbOne) * so.E, e1 = (s.to + cho * so.nbOne) * so.E; so.notes.forEach(n => { const w = t0 + (n.e - e0) / 2 * spb; if (n.e >= e0 && n.e < e1 && (!s.skip || w >= s.skip)) s.vis.push({ w, d: n.len / 2 * spb, m: n.midi }); }); } else if (so) { const a = s.from + cho * (so.nbOne || 0), b = s.to + cho * (so.nbOne || 0); const pe = (expr ? soloPerf(so, state.audio, a, b, bpmN, { human: true }) : soloEvents(so, state.audio, a, b, bpmN)), kd = $('stone') ? $('stone').value : 'sax'; pe.forEach(e => { const w = t0 + e.t * spb; if (!s.skip || w >= s.skip) s.vis.push({ w, d: e.d * spb, m: e.note }); }); if (expr && (kd === 'sax' || kd === 'saxr' || kd === 'flute')) breaths(pe.map(e => ({ w: t0 + e.t * spb, d: e.d * spb, note: e.note, v: e.v, a: e.a }))).map(L => (s.skip ? L.filter(x => x.w >= s.skip) : L)).filter(L => L.length).forEach(L => put(L[0].w, late => breath(s.ctx, s.sbus || s.pbus, late ? L.map(x => Object.assign({}, x, { w: x.w + late })) : L, kd))); else pe.forEach(e => put(t0 + e.t * spb, late => leadNote(s.ctx, s.sbus || s.pbus, t0 + e.t * spb + late, e.d * spb, e.note, e.v, e.a))); } }
-  if (!nobase) { try { ev.drums.forEach(e => put(t0 + e.t * spb, late => drumHit(s.ctx, s.dbus || s.master, t0 + e.t * spb + late, e.note, e.v, e.d ? e.d * spb : 0))); } catch (err) { setStatus('Batteria non disponibile su questo dispositivo.'); } }
+  if (!nobase) { try { ev.drums.forEach(e => put(t0 + e.t * spb, late => drumHit(s.ctx, e.up && s.dbus ? upBus(s, 'dbus') : s.dbus || s.master, t0 + e.t * spb + late, e.note, e.v, e.d ? e.d * spb : 0))); } catch (err) { setStatus('Batteria non disponibile su questo dispositivo.'); } }
   if (s.q) s.q.sort((a, b) => a.w - b.w);
 }
 /* riverbero del piano: quello registrato a 88 tasti ha gia' un po' di stanza sua, quindi ne riceve meno e piu' corto (circa 0,8 s); 0 = usa quello comune */
