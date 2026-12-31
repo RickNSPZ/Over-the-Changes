@@ -55,7 +55,7 @@ body{margin:0}</style>
   --accent: #0e6b75;
   --accent-ink: #ffffff;
   --accent-soft: #d5eaea;
-  --warm: #a45f00; --sez2:#6a4bc4; --sez3:#b03a63; --sez4:#3d7d2f; --sezi:#66727a; --sezk:#fff;
+  --warm: #a45f00; --sez2:#bd4327; --sez3:#3d7d2f; --sez4:#2c68ad; --sezi:#66727a; --sezk:#fff;
   --warm-soft: #f5e6c8;
   --display: "Barlow Condensed", "Arial Narrow", "Helvetica Neue", ui-sans-serif, system-ui, sans-serif;
   --body: "Barlow", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
@@ -64,12 +64,12 @@ body{margin:0}</style>
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     --bg: #0a1517; --panel: #112226; --ink: #e8f1f0; --muted: #9bb2b3; --rule: #223c40; --staff: #5b7a7e;
-    --accent: #4cc2c8; --accent-ink: #05191b; --accent-soft: #11393e; --warm: #f0b455; --sez2:#b7a2ff; --sez3:#ff9dba; --sez4:#9bd886; --sezi:#a9b6bd; --sezk:#0a1618; --warm-soft: #3b2c0f; color-scheme: dark;
+    --accent: #4cc2c8; --accent-ink: #05191b; --accent-soft: #11393e; --warm: #f0b455; --sez2:#ff9279; --sez3:#9bd886; --sez4:#8dbcff; --sezi:#a9b6bd; --sezk:#0a1618; --warm-soft: #3b2c0f; color-scheme: dark;
   }
 }
 :root[data-theme="dark"] {
   --bg: #0a1517; --panel: #112226; --ink: #e8f1f0; --muted: #9bb2b3; --rule: #223c40; --staff: #5b7a7e;
-  --accent: #4cc2c8; --accent-ink: #05191b; --accent-soft: #11393e; --warm: #f0b455; --sez2:#b7a2ff; --sez3:#ff9dba; --sez4:#9bd886; --sezi:#a9b6bd; --sezk:#0a1618; --warm-soft: #3b2c0f; color-scheme: dark;
+  --accent: #4cc2c8; --accent-ink: #05191b; --accent-soft: #11393e; --warm: #f0b455; --sez2:#ff9279; --sez3:#9bd886; --sez4:#8dbcff; --sezi:#a9b6bd; --sezk:#0a1618; --warm-soft: #3b2c0f; color-scheme: dark;
 }
 * { box-sizing: border-box; }
 body {
@@ -503,11 +503,11 @@ details.opt>summary{min-height:44px}details.opt[open]{padding-bottom:12px}detail
 .kbw.sc{background:#d3ecee;box-shadow:inset 0 -5px 0 #a3cdd1}
 .kbw.bs,.kbw.rt{background:#f3b95c;box-shadow:inset 0 -5px 0 #c17f22;color:#241500}.kbk.bs,.kbk.rt{background:#f3b95c;border-color:#a86c18;color:#241500}.kbw.rb{background:#fbdfb4;box-shadow:inset 0 -5px 0 #d9ab66;color:#241500}.kbk.rb{background:#f0d2a0;border-color:#8d6a37;color:#241500}
 .kbleg{position:absolute;right:8px;top:-24px;height:24px;display:flex;gap:10px;align-items:center;padding:0 10px;font-size:.78rem;color:var(--muted);background:var(--panel);border:1px solid var(--rule);border-bottom:0;border-radius:10px 10px 0 0}.kbleg i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:4px}
-.kbw.so{background:#b3a6f3;box-shadow:inset 0 -5px 0 #7b69cf;color:#160c45}.kbk.so{background:#a394ee;border-color:#5a48ad;color:#160c45}
+.kbw.so{background:#f69680;box-shadow:inset 0 -5px 0 #c4553c;color:#2a0d06}.kbk.so{background:#f38a72;border-color:#9f3e28;color:#2a0d06}
 .kbw.sp{box-shadow:inset 0 -7px 0 #1f8f9a}.kbk.sp{border-bottom-color:#56c6cf}
 #kbd[data-leg^=v] .lm,#kbd:not([data-leg^=v]) .lv,#kbd[data-leg=v] .lso{display:none}.lv>span{text-transform:lowercase}:lang(de) .lv>span{text-transform:none}
 /* note dell'assolo mentre si guarda il voicing: solo il bordo del tasto */
-.kbw.sd{box-shadow:inset 0 -8px 0 #8f7be0}.kbk.sd{border-bottom-color:#8f7be0}.kbw.sd span{padding-bottom:11px}
+.kbw.sd{box-shadow:inset 0 -8px 0 #e2603f}.kbk.sd{border-bottom-color:#e2603f}.kbw.sd span{padding-bottom:11px}
 /* scheda dell'accordo appoggiata sulla tastiera */
 .kbpan.kbon .kbdock{padding-top:32px}.kbpan.kbon .kbsym{top:1px;border:0;padding:0 4px}.kbpan.kbon .kbleg{top:4px;border:0}
 .recinst{margin:0 0 2px}.recinst+.cap{margin:0 0 12px}
@@ -588,6 +588,9 @@ body.kbon{padding-bottom:150px}
 @media(max-width:559px){body.playing .top{margin-bottom:0}}
 
 /* ---------- palette di colori ---------- */
+:root[data-palette="blu"]{--sez4:#0f7480}:root[data-palette="bordeaux"]{--sez2:#2c68ad;--sez4:#0f7480}:root[data-palette="bosco"]{--sez3:#0f7480}
+@media (prefers-color-scheme: dark){:root[data-palette="blu"]:not([data-theme="light"]){--sez4:#4cc2c8}:root[data-palette="bordeaux"]:not([data-theme="light"]){--sez2:#8dbcff;--sez4:#4cc2c8}:root[data-palette="bosco"]:not([data-theme="light"]){--sez3:#4cc2c8}}
+:root[data-palette="blu"][data-theme="dark"]{--sez4:#4cc2c8}:root[data-palette="bordeaux"][data-theme="dark"]{--sez2:#8dbcff;--sez4:#4cc2c8}:root[data-palette="bosco"][data-theme="dark"]{--sez3:#4cc2c8}
 :root[data-palette="blu"] { --bg:#eef1f7;--panel:#fafbfe;--ink:#0e1830;--muted:#55607a;--rule:#ccd3e3;--staff:#8f9bb5;--accent:#2547c9;--accent-ink:#fff;--accent-soft:#dce4fb;--warm:#a45f00;--warm-soft:#f5e6c8; }
 @media (prefers-color-scheme: dark) { :root[data-palette="blu"]:not([data-theme="light"]) { --bg:#0b1020;--panel:#121a30;--ink:#e9edf8;--muted:#9aa7c4;--rule:#243052;--staff:#5a6890;--accent:#8aa4ff;--accent-ink:#0b1020;--accent-soft:#1b2850;--warm:#f0b455;--warm-soft:#3b2c0f; color-scheme: dark; } }
 :root[data-palette="blu"][data-theme="dark"] { --bg:#0b1020;--panel:#121a30;--ink:#e9edf8;--muted:#9aa7c4;--rule:#243052;--staff:#5a6890;--accent:#8aa4ff;--accent-ink:#0b1020;--accent-soft:#1b2850;--warm:#f0b455;--warm-soft:#3b2c0f; color-scheme: dark; }
@@ -747,7 +750,7 @@ html.suona.bare .su-t,html.suona.bare .su-msg,html.suona.bare .su-c2,html.suona.
         </div></fieldset>
     </div>
   </div>
-  <div class="kbdock" id="kbd" role="group" aria-label="Tastiera" hidden><div class="kbsym" id="kbsym"></div><div class="kbleg"><span class="lm"><i style="background:#56c6cf"></i><span>piano</span></span><span class="lm"><i style="background:#f3b95c"></i><span>basso</span></span><span class="kbls lm"><i style="background:#b3a6f3"></i><span>assolo</span></span><span class="lv"><i style="background:#f3b95c"></i><span id="kbroot">Fondamentale</span></span><span class="lv"><i style="background:#56c6cf"></i><span>Voicing</span></span><span class="lv"><i style="background:#c3e4e7"></i><span>Scala</span></span><span class="lv lso"><i style="background:#8f7be0"></i><span>assolo</span></span></div><div class="kbscroll" id="kbscroll"><div class="kbkeys" id="kbkeys"></div></div></div>
+  <div class="kbdock" id="kbd" role="group" aria-label="Tastiera" hidden><div class="kbsym" id="kbsym"></div><div class="kbleg"><span class="lm"><i style="background:#56c6cf"></i><span>piano</span></span><span class="lm"><i style="background:#f3b95c"></i><span>basso</span></span><span class="kbls lm"><i style="background:#f69680"></i><span>assolo</span></span><span class="lv"><i style="background:#f3b95c"></i><span id="kbroot">Fondamentale</span></span><span class="lv"><i style="background:#56c6cf"></i><span>Voicing</span></span><span class="lv"><i style="background:#c3e4e7"></i><span>Scala</span></span><span class="lv lso"><i style="background:#e2603f"></i><span>assolo</span></span></div><div class="kbscroll" id="kbscroll"><div class="kbkeys" id="kbkeys"></div></div></div>
   <p class="status" id="status" role="status"></p>
   <main id="stud">
     <section class="spick" aria-label="Scelta del giro">
