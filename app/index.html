@@ -670,7 +670,7 @@ body:has(#swgap){padding-top:env(safe-area-inset-top,0px)}.wrap:has(#swgap) head
 .su-g{display:flex;background:var(--panel);border:1.5px solid var(--accent);border-radius:999px;height:52px;overflow:hidden}.su-g .su-new{border:0;background:none;height:auto;border-radius:0}.su-g .su-new+.su-new{border-left:1.5px solid var(--rule)}
 #su-opt .field:has(#ptone){grid-column:1/-1}
 html.suona.bare .su-t:not(.su-via),html.suona.bare .su-msg:not(.su-via),html.suona.bare .su-c2:not(.su-via),html.suona.bare #su-sw{display:none}
-html.suona.bare #suona{padding:calc(6px + env(safe-area-inset-top,0px)) calc(6px + env(safe-area-inset-right,0px)) calc(6px + env(safe-area-inset-bottom,0px)) calc(6px + env(safe-area-inset-left,0px))}html.suona .su-via{position:fixed!important;margin:0!important;box-sizing:border-box;display:flex!important;pointer-events:none;z-index:3}
+html.suona.bare #suona{padding:calc(6px + env(safe-area-inset-top,0px)) calc(6px + env(safe-area-inset-right,0px)) calc(6px + env(safe-area-inset-bottom,0px)) calc(6px + env(safe-area-inset-left,0px))}html.suona .su-via{position:fixed!important;margin:0!important;box-sizing:border-box;display:flex!important;pointer-events:none;z-index:3}html.suona .su-via.gr{display:grid!important;z-index:2}.su-via.gr .su-b{background:none!important;box-shadow:none}
 #suona.song #su-opt .field:has(#form),#suona.song #su-opt .field:has(#bars){display:none}
 @media (max-width:619px){.su-g{height:58px;border-radius:20px}.su-g .su-new{flex-direction:column;justify-content:center;gap:3px;padding:0 7px;min-width:65px;font-size:.77rem;line-height:1}}
 @media (max-width:389px){#swgap{flex-basis:146px}.tbar:has(#swgap) .trb{padding:0 10px}.tbar:has(#swgap) .pill{padding:0 10px}.su-t{padding-right:152px}.tbar:has(#swgap){gap:6px}}
@@ -8214,13 +8214,20 @@ function suLeg(bar) {
   g.querySelectorAll('.r1 .su-b').forEach(b => b.classList.toggle('on', +b.dataset.b === bar));
 }
 /* sigle grandi quanto la casella permette. Tre misure: battute con un accordo, con due (affiancati), con tre o quattro (sul telefono a due per riga) */
+/* larghezza di ogni sigla a 100 px: si misura una volta sola, poi si ricorda (misurare e' la parte lenta) */
+const symW = new Map();
+function suWid(cells) {
+  const key = x => x.innerHTML, S = [...new Set(cells)].flatMap(c => [...c.querySelectorAll('.sym')]), new_ = S.filter(x => !symW.has(key(x)));
+  if (new_.length) { const C = new Set(new_.map(x => x.closest('.su-b'))); C.forEach(c => { c.style.fontSize = '100px'; }); const w = new_.map(x => x.offsetWidth); C.forEach(c => { c.style.fontSize = ''; }); new_.forEach((x, i) => { if (w[i]) symW.set(key(x), w[i]); }); }
+  return c => [...c.querySelectorAll('.sym')].map(x => symW.get(key(x)) || 0);
+}
 function suFitBox(box, cells, W, H, cap) {
-  const nar = W < 150, big = SU.bare; box.classList.toggle('nar', nar); cells.forEach(c => { c.style.fontSize = ''; });
+  const nar = W < 150, big = SU.bare; box.classList.toggle('nar', nar); cells.forEach(c => { c.style.fontSize = ''; }); const wid = suWid(cells);
   [1, 2, 3].forEach(k => {
     const L = cells.filter(c => (c.classList.contains('many') ? 3 : c.classList.contains('two') ? 2 : 1) === k); if (!L.length) return;
-    const top = Math.min(H * (k > 2 && nar ? 0.3 : big ? 0.5 : 0.44), W * (k > 1 ? (nar ? 0.3 : 0.24) * (big ? 1.25 : 1) : big ? 0.5 : 0.34), cap), kf = '--f' + k; box.style.setProperty(kf, '100px');
+    const top = Math.min(H * (k > 2 && nar ? 0.3 : big ? 0.5 : 0.44), W * (k > 1 ? (nar ? 0.3 : 0.24) * (big ? 1.25 : 1) : big ? 0.5 : 0.34), cap), kf = '--f' + k;
     const F = L.map(c => {
-      const s = [...c.querySelectorAll('.sym')], w = s.map(x => x.offsetWidth), row = k === 2 || !nar, gap = nar ? 7 : W < 260 ? 16 : 34;
+      const w = wid(c), row = k === 2 || !nar, gap = nar ? 7 : W < 260 ? 16 : 34;
       const need = row ? w.reduce((a, b) => a + b, 0) + gap * 100 / 24 * (nar ? w.length - 1 : 0) + (nar ? 0 : gap * (w.length - 1)) : Math.max(...w), room = nar && k === 3 ? (W - 14) / 2 : W - (nar ? 8 : 28); let f = need ? 100 * room / need : top;
       if (k > 2 && nar) f = Math.min(f, (H - 12 - (c.querySelector('.su-sec') ? 11 : 0)) / (2 * 1.28)); return f;
     });
@@ -8232,7 +8239,7 @@ function suFitBox(box, cells, W, H, cap) {
 /* a schermo intero: quante battute per riga (2, 4 o 8) fanno venire le sigle piu' grandi, con questo brano e questo schermo */
 function suCols() {
   const g = $('su-grid'), P = state.prog; if (!SU.bare || SU.view !== 'b' || !P || P.nbars < 4) return 4; const cells = [...g.querySelectorAll('.su-b')], Wg = g.clientWidth, Hg = g.clientHeight; if (!cells.length || !Hg) return SU.cols;
-  cells.forEach(c => { c.style.fontSize = '100px'; }); const need = cells.map(c => { const w = [...c.querySelectorAll('.sym')].map(x => x.offsetWidth); return { n: w.length, w: w.reduce((a, b) => a + b, 0) + 26 * (w.length - 1) }; }); cells.forEach(c => { c.style.fontSize = ''; });
+  const wid = suWid(cells), need = cells.map(c => { const w = wid(c); return { n: w.length, w: w.reduce((a, b) => a + b, 0) + 26 * (w.length - 1) }; });
   const score = cols => { const R = suRows(P, cols), H = (Hg - 4 - (R.filter(r => r.first).length - 1) * 9) / R.length, W = Wg / cols; if (H < 46) return 0;               /* troppo lungo per starci: si scorre, a quattro per riga */
      const f = need.map(x => Math.min(H * 0.5, W * (x.n > 1 ? 0.36 : 0.5), 100 * (W - 10) / x.w)).sort((a, b) => a - b); return f[Math.floor((f.length - 1) * 0.3)]; };
   let best = 4, top = score(4) * 1.08; [2, 8].forEach(c => { if (c > P.nbars || (c === 8 && Wg < 600)) return; const v = score(c); if (v > top) { best = c; top = v; } }); return best;
@@ -8318,23 +8325,56 @@ function suMode(on, back) {
   if (on) { if (state.sel != null) { state.sel = null; drawSelection(); } suDraw(state.prog); if (state.playing) suNow(+(document.querySelector('.measure.on') || { dataset: { bar: -1 } }).dataset.bar); }
   else render();
 }
-/* schermo intero: i comandi scivolano via e ogni battuta va al suo posto nuovo crescendo */
+/* ---------- schermo intero ----------
+   Ogni casella passa dal posto vecchio al nuovo; la sigla dentro cresce in proporzione, senza mai deformarsi: la sua trasformazione annulla esattamente, punto per punto, quella della casella.
+   Se cambiano le battute per riga le caselle si incrocerebbero: allora i fondi delle sezioni passano da una forma all'altra, le sigle vecchie svaniscono e poi compaiono le nuove. Tutto con trasformazioni e opacita', che il telefono muove senza ricalcolare la pagina */
+const SU_T = 700, SU_E = 'cubic-bezier(.45,0,.12,1)';
+function suGeo(g) {                                                                       /* dove si vede ogni casella e quanto e' grande la sua sigla, anche a meta' di un movimento */
+  const M = new Map(); g.querySelectorAll(SU.view === 'c' ? '.su-map,.su-r' : '.su-b').forEach(b => {
+    M.set(b, { r: b.getBoundingClientRect(), k: [...b.querySelectorAll('.su-c,.su-sec')].map(e => { const r = e.getBoundingClientRect(), y = e.querySelector('.sym') || e, h = y.offsetHeight; return { e, x: r.left + r.width / 2, y: r.top + r.height / 2, f: parseFloat(getComputedStyle(y).fontSize) * (h ? y.getBoundingClientRect().height / h : 1) }; }) });
+  }); return M;
+}
 function suBare(on) {
   if (SU.bare === on) return; if (on) suPanel(false);
-  const g = $('su-grid'), root = $('suona'), anim = SU.on && document.body.animate && !document.hidden && !(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
-  const key = b => ((b.closest('.su-r') || {}).className || '') + '|' + b.dataset.b, font = b => parseFloat(getComputedStyle(b).fontSize) || 1, was = new Map(), bars = [['.su-t', -1], ['.su-msg', 1], ['.su-c2', 1]].map(([q, d]) => [root.querySelector(q), d]).filter(x => x[0]);
-  if (anim) g.querySelectorAll('.su-b').forEach(b => was.set(key(b), [b.getBoundingClientRect(), font(b)]));
-  const gone = []; if (anim && on) bars.forEach(([e, d]) => { const q = e.getBoundingClientRect(), c = e.cloneNode(true); if (!q.height) return; c.removeAttribute('id'); c.querySelectorAll('[id]').forEach(x => x.removeAttribute('id')); c.setAttribute('aria-hidden', 'true'); c.classList.add('su-via'); c.style.cssText = 'left:' + q.left + 'px;top:' + q.top + 'px;width:' + q.width + 'px;height:' + q.height + 'px'; gone.push([c, d]); });
-  SU.bare = on; document.documentElement.classList.toggle('bare', on); SU.move = 0;
-  const c = suCols(); if (c !== SU.cols) { SU.cols = c; suAgain(); } else suFit(); if (!anim) return;
-  const T = 440, E = 'cubic-bezier(.2,.85,.25,1)', opt = { duration: T, easing: E }; SU.move = performance.now() + T + 40; clearTimeout(SU.moveT); SU.moveT = setTimeout(suSize, T + 60);
-  gone.forEach(([c, d]) => { root.append(c); c.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(' + d * 46 + 'px)' }], { duration: 300, easing: 'ease-in', fill: 'forwards' }); setTimeout(() => c.remove(), 310); });
-  if (!on) bars.forEach(([e, d]) => { if (e.getBoundingClientRect().height) e.animate([{ opacity: 0, transform: 'translateY(' + d * 46 + 'px)' }, { opacity: 1, transform: 'none' }], opt); });
-  g.querySelectorAll('.su-b').forEach(b => {
-    const o = was.get(key(b)); if (!o) { b.animate([{ opacity: 0 }, { opacity: 1 }], opt); return; } const n = b.getBoundingClientRect(), p = o[0], sx = p.width / n.width, sy = p.height / n.height, f = o[1] / font(b); if (!n.width || !n.height || !p.width) return;
-    b.style.transformOrigin = '0 0'; b.animate([{ transform: 'translate(' + (p.left - n.left) + 'px,' + (p.top - n.top) + 'px) scale(' + sx + ',' + sy + ')' }, { transform: 'none' }], opt);
-    b.querySelectorAll('.su-c').forEach(x => x.animate([{ transform: 'scale(' + f / sx + ',' + f / sy + ')' }, { transform: 'none' }], opt));
+  const g = $('su-grid'), root = $('suona'), anim = SU.on && root.animate && !document.hidden && !(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const bars = [['.su-t', -1], ['#su-sw', -1], ['.su-msg', 1], ['.su-c2', 1]].map(([q, d]) => [document.querySelector(q), d]).filter(x => x[0]), N = 14, mix = (a, b, p) => a + (b - a) * p;
+  const go = (e, k, o) => { const a = e.animate(k, Object.assign({ duration: SU_T, easing: SU_E, fill: 'backwards' }, o)); a.id = 'su'; return a; };
+  let was = null, old = null, box = null, vis = 1;                                          /* vis: quanto si vedono le sigle adesso, se si tocca a meta' */
+  const gone = [];
+  if (anim) {
+    { const c = g.querySelector('.su-c'); vis = c ? +getComputedStyle(c).opacity : 1; } was = suGeo(g); box = g.getBoundingClientRect();
+    if (on) bars.forEach(([e, d]) => { const q = e.getBoundingClientRect(), c = e.cloneNode(true); if (q.height) gone.push([c, d, q, getComputedStyle(e).opacity]); });
+    root.querySelectorAll('.su-via').forEach(x => x.remove()); document.getAnimations().forEach(a => { if (a.id === 'su') a.cancel(); });
+  }
+  SU.bare = on; document.documentElement.classList.toggle('bare', on); SU.move = 0; g.style.overflow = '';
+  const c = suCols(), swap = c !== SU.cols; if (swap) { if (anim) old = g.cloneNode(true); SU.cols = c; suAgain(); } else suFit(); if (!anim) return;
+  SU.move = performance.now() + SU_T + 40; clearTimeout(SU.moveT); SU.moveT = setTimeout(() => { g.style.overflow = ''; suSize(); }, SU_T + 60);
+  const via = (x, q, op) => { x.setAttribute('aria-hidden', 'true'); x.inert = true; x.classList.add('su-via'); x.style.cssText += ';left:' + q.left + 'px;top:' + q.top + 'px;width:' + q.width + 'px;height:' + q.height + 'px;opacity:' + op; };
+  const now = suGeo(g), vh = innerHeight, seen = r => r.bottom > -40 && r.top < vh + 40, uni = M => { const L = [...M.values()].map(x => x.r), l = Math.min(...L.map(x => x.left)), t = Math.min(...L.map(x => x.top)); return { l, t, w: Math.max(...L.map(x => x.right)) - l, h: Math.max(...L.map(x => x.bottom)) - t }; };
+  if (!on && !g.scrollTop) {                                                             /* rimpicciolendo, le caselle partono piu' grandi del loro riquadro: non vanno tagliate */
+    const q = g.getBoundingClientRect(), pos = g.scrollHeight > g.clientHeight + 2; g.style.overflow = 'visible';
+    if (pos) go(g, [{ clipPath: 'inset(' + (box.top - q.top) + 'px ' + (q.right - box.right) + 'px ' + (q.bottom - box.bottom) + 'px ' + (box.left - q.left) + 'px)' }, { clipPath: 'inset(0px 0px 0px 0px)' }]);
+  }
+  let U = null, Z = null;
+  if (swap) {
+    U = uni(was); Z = uni(now); via(old, box, 1); old.classList.add('gr'); old.style.overflow = 'visible'; root.append(old);
+    go(old, [{ opacity: vis, transform: 'none' }, { opacity: 0, transform: 'scale(' + (on ? 1.05 : .96) + ')' }], { duration: SU_T * .36, easing: 'cubic-bezier(.4,0,.8,1)', fill: 'forwards' }).onfinish = () => old.remove();
+  }
+  const fade = p => Math.max(0, Math.min(1, (p - .5) / .46));                              /* le sigle nuove arrivano quando le vecchie sono gia' svanite */
+  now.forEach((n, b) => {
+    const B = n.r, o = swap ? null : was.get(b), at = (x, y) => [U.l + (x - Z.l) * U.w / Z.w, U.t + (y - Z.t) * U.h / Z.h];
+    let A = o && o.r; if (swap && Z.w && Z.h) { const [l, t] = at(B.left, B.top), [r2, d2] = at(B.right, B.bottom); A = { left: l, top: t, width: r2 - l, height: d2 - t, bottom: d2 }; }
+    if (!A || !A.width || !A.height || !B.width || !B.height || !(seen(A) || seen(B))) return; const sx = A.width / B.width, sy = A.height / B.height;
+    b.style.transformOrigin = '0 0'; go(b, [{ transform: 'translate(' + (A.left - B.left) + 'px,' + (A.top - B.top) + 'px) scale(' + sx + ',' + sy + ')' }, { transform: 'none' }]);
+    if (swap) ['::before', '::after'].forEach(x => go(b, [0, .5, .96, 1].map(p => ({ opacity: fade(p), offset: p })), { pseudoElement: x }));
+    n.k.forEach((k, i) => {
+      let w = o && o.k[i]; if (swap) { const [x, y] = at(k.x, k.y); w = { x, y, f: k.f * (on ? .8 : 1.2) }; } if (!w || !k.f) return; const cx = k.x - B.left, cy = k.y - B.top, K = [];
+      for (let q = 0; q <= N; q++) { const p = q / N, X = mix(sx, 1, p), Y = mix(sy, 1, p), z = mix(w.f / k.f, 1, p), f = { transform: 'translate(' + ((mix(w.x, k.x, p) - mix(A.left, B.left, p)) / X - cx) + 'px,' + ((mix(w.y, k.y, p) - mix(A.top, B.top, p)) / Y - cy) + 'px) scale(' + z / X + ',' + z / Y + ')' }; if (swap) f.opacity = fade(p); K.push(f); }
+      go(k.e, K);
+    });
   });
+  gone.forEach(([x, d, q, op]) => { via(x, q, op); root.append(x); go(x, [{ opacity: op, transform: 'none' }, { opacity: 0, transform: 'translateY(' + d * 26 + 'px)' }], { duration: SU_T * .55, easing: 'cubic-bezier(.4,0,.7,1)', fill: 'forwards' }).onfinish = () => x.remove(); });
+  if (!on) bars.forEach(([e, d]) => go(e, [{ opacity: 0, transform: 'translateY(' + d * 26 + 'px)' }, { opacity: 1, transform: 'none' }], { delay: SU_T * .35, duration: SU_T * .65, easing: 'cubic-bezier(.2,0,.1,1)' }));
 }
 function suPanel(open) { $('su-panel').hidden = !open; $('su-info').setAttribute('aria-expanded', String(open)); }
 /* tenendo premuto un accordo si va a studiarlo: la musica si mette in pausa, altrimenti la scheda seguirebbe il giro */
@@ -8480,7 +8520,7 @@ document.addEventListener('keydown', e => { if (SU.on && e.key === 'Escape') { i
   new MutationObserver(() => { $('su-bpm').textContent = state.bpm; }).observe($('bpmout'), { childList: true, characterData: true, subtree: true });
   new MutationObserver(() => { $('su-msg').textContent = $('status').__it || $('status').textContent; }).observe($('status'), { childList: true, characterData: true, subtree: true });
   if (window.ResizeObserver) new ResizeObserver(suSize).observe(g);
-  if (document.fonts && document.fonts.ready) document.fonts.ready.then(suFit);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { symW.clear(); suFit(); });
 })();
 if (document.documentElement.classList.contains('suona')) {
   const KEY = 'changes-suona', keep = ['form', 'bars', 'style']; let v = {}; try { v = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { v = {}; }
