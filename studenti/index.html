@@ -2321,12 +2321,31 @@ function pianoPlan(prog, ballad) {
 }
 /* Eventi in battute (da quarto), per le battute [from, to). Tempi relativi all'inizio dell'intervallo. */
 function jit(n) { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); }
-function buildEvents(prog, from, to, bpm) {
+/* fill di batteria, piccolo e solo dove il carattere cambia davvero: prima del giro di spinta ('su') e sulla battuta prima che il piano rientri ('piano').
+   Ritorna [inizio in movimenti, eventi [tempo, nota, intensita'], piatto sul primo tempo dopo (0 = no)] */
+function drumFill(kind, prog, ballad, h) {
+  const M = prog.meter, su = kind === 'su', S = L => L.map(([t, v]) => [t, 38, v]), pick = L => L[h % L.length];
+  if (prog.feel === 'pop') { const q = M.bpb - 1; return [q - 0.1, [[q, 38, 78], [q + 0.5, 48, 76], [q + 0.75, 45, 82]], 74]; }
+  if (M.id === '3/4') return su ? [1.6, S(pick([[[1.67, 48], [2, 58], [2.33, 46], [2.67, 66]], [[2, 56], [2.33, 50], [2.67, 68]]])).concat(ballad ? [] : [[2.67, 36, 52]]), ballad ? 0 : 66] : [1.9, S([[2, 44], [2.33, 38], [2.67, 54]]), 0];
+  if (M.id !== '4/4') return [1.9, S([[2, su ? 54 : 44], [2.5, su ? 64 : 52]]), su ? 60 : 0];
+  if (ballad) return su ? [2.6, S([[2.67, 40], [3, 46], [3.33, 40], [3.67, 54]]), 0] : [2.9, S([[3, 40], [3.33, 36], [3.67, 48]]), 0];
+  if (prog.feel === 'funk') return su ? [2.9, S([[3, 88], [3.25, 60], [3.5, 84], [3.75, 96]]), 84] : [3.4, S([[3.5, 66], [3.75, 82]]), 64];
+  if (prog.feel === 'bossa') return su ? [2.4, S([[2.5, 46], [3, 52], [3.5, 62]]).concat([[3, 36, 60]]), 60] : [2.9, S([[3, 42], [3.5, 52]]), 0];
+  return su ? pick([[1.9, S([[2, 60], [2.33, 48], [2.67, 57], [3, 68], [3.33, 52], [3.67, 74]]).concat([[3.67, 36, 62]]), 74], [1.6, S([[1.67, 54], [2.67, 62], [3, 48], [3.67, 75]]).concat([[2, 36, 56], [3.33, 36, 58]]), 74], [2.6, S([[2.67, 66], [3, 48], [3.33, 60], [3.67, 74]]).concat([[2, 36, 54], [3.67, 36, 60]]), 74]])
+    : pick([[2.9, S([[3, 46], [3.33, 40], [3.67, 60]]), 56], [2.6, S([[2.67, 50], [3.67, 60]]).concat([[3.33, 36, 48]]), 56]]);
+}
+/* mette il fill nella battuta b (contata da from): al posto dei colpi di rullante e cassa che c'erano da li' in poi */
+function putFill(drums, kind, b, prog, ballad, n) {
+  const B = prog.meter.bpb, o = b * B, [t0, L, cr] = drumFill(kind, prog, ballad, hash3(prog.spec.seed | 0, b, 71)); if (b < 0 || (prog.feel === 'pop' && drums.some(e => (e.note === 48 || e.note === 45 || e.note === 41) && e.t >= o && e.t < o + B))) return;      /* nel pop c'e' gia' quello di fine sezione */
+  const keep = drums.filter(e => !((e.note === 38 || e.note === 36 || e.note === 37 || e.note === 48 || e.note === 45 || e.note === 41) && e.t > o + t0 - 0.05 && e.t < o + B - 0.05) && !(e.note === 49 && Math.abs(e.t - o - B) < 0.1)); drums.length = 0; keep.forEach(e => drums.push(e));
+  L.forEach(([t, note, v]) => drums.push({ t: o + t, note, v, fill: 1 })); if (cr && o + B < n * B + 0.01) drums.push({ t: o + B, note: 49, v: cr, fill: 1 });
+}
+function buildEvents(prog, from, to, bpm, fillEnd) {
   const M = prog.meter, feel = prog.feel;
   const out = pianoOut(prog, bpm);
   if (feel === 'pop') { const E = popBand(prog, from == null ? 0 : from, to == null ? prog.nbars : to, bpm || prog.bpm || 96), f0 = from || 0; if (out) E.piano = E.piano.filter(e => { const b = f0 + (e.t + 0.02) / M.bpb;
       if (Math.floor(b) === out[0] && out[1] - out[0] > 3 && b - out[0] < 0.1) { const c = prog.chords.find(x => x.bar === out[0]); e.d = (c ? c.beats : M.bpb) * 0.95; e.v = Math.max(30, e.v - 18); return true; }      /* esce con un accordo tenuto */
-      if (b >= out[1] && b < out[1] + 2) e.v = Math.max(30, e.v - (b < out[1] + 1 ? 9 : 4)); return b < out[0] || b >= out[1]; }); if (out) upMark(E, out, f0, M.bpb); return E; }
+      if (b >= out[1] && b < out[1] + 2) e.v = Math.max(30, e.v - (b < out[1] + 1 ? 9 : 4)); return b < out[0] || b >= out[1]; }); if (out) { if (out[1] - out[0] > 3 && out[1] < prog.nbars) putFill(E.drums, 'piano', out[1] - 1 - f0, prog, false, (to == null ? prog.nbars : to) - f0); upMark(E, out, f0, M.bpb); } return E; }
   from = from == null ? 0 : from; to = to == null ? prog.nbars : to;
   const t0 = from * M.bpb, total = (to - from) * M.bpb;
   const piano = [], bass = [], drums = [];
@@ -2411,6 +2430,7 @@ function buildEvents(prog, from, to, bpm) {
       drums.push({ t: o + 1.5, note: 44, v: 70 });
     }
   }
+  if (out && out[1] - out[0] > 3) putFill(drums, 'piano', out[1] - 1 - from, prog, ballad, bars); if (fillEnd) putFill(drums, 'su', bars - 1, prog, ballad, bars);
   drums.forEach((e, i) => { if (feel !== 'funk') { e.t = Math.max(0, e.t + (jit(i * 1.7 + 3) - 0.5) * 0.03); } e.v = Math.max(1, Math.min(127, e.v + Math.round((jit(i * 2.3 + 9) - 0.5) * 8))); });
   if (out) upMark({ bass, drums }, out, from, M.bpb);
   return { piano, bass, drums, total };
@@ -6094,7 +6114,7 @@ function schedulePass(s, passIndex) {
   /* il carattere (ballad, pop lento o veloce) si decide all'inizio di ogni giro: cambiando tempo in corsa non salta a meta' */
   const cls = s.cls[passIndex] || (s.cls[passIndex] = 60 / spb); A._cls = cls;
   const put = (w, f) => { if (s.skip && w < s.skip) return; const g = late => { A._cls = cls; f(late); }; if (s.q) s.q.push({ w, f: g }); else g(0); };
-  const V = chorusProg(s, passIndex); let ev = buildEvents(V, s.from, s.to, cls);
+  const V = chorusProg(s, passIndex); let ev = buildEvents(V, s.from, s.to, cls, !s.recN && varLevel() > 0 && (s.last == null || passIndex < s.last) && chorusMood(s, passIndex + 1) === 'spinta');
   const so0 = typeof soloCurrent === 'function' && !s.recN ? soloCurrent() : null, nobase = !!so0 && $('o-nobase').checked && !(SU_on());
   const expr = !$('o-expr') || $('o-expr').checked, bpmN = 60 / spb, cho = so0 ? passIndex % (so0.N || 1) : 0;
   ev = warpBase(ev, state.audio, bpmN);
