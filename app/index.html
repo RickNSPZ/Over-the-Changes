@@ -639,6 +639,9 @@ html.suona .kbdock{display:none}.count{z-index:60}
 @media (min-width:1020px){.su-c2{gap:18px}.su-new{padding:0 17px}}
 @media (max-height:480px) and (max-width:1019px){.su-c2{gap:7px!important}.su-new span{display:none}.su-new{padding:0 11px}.su-v button{width:36px}.su-gr label{min-width:4.6em}}
 @media (max-height:480px){html.suona #suona{gap:6px;padding-top:14px;padding-bottom:8px}.su-play{width:52px;height:52px}.su-msg{display:none}}
+.su-new.su-nuo{justify-content:center;border-color:#f6a83c;background:#f6a83c;color:#2a1800}
+@media (max-width:619px){.su-new.su-nuo{box-sizing:border-box;flex-direction:column;gap:3px;width:58px;height:58px;padding:0;border-radius:20px;font-size:.77rem;line-height:1}}
+@media (max-width:389px){.su-new.su-nuo{width:52px;font-size:.72rem}}
 /* il selettore Suona | Studia e' uno solo e sta sempre nello stesso angolo; in Studia #swgap gli tiene il posto nella barra */
 .su-sw{position:fixed;z-index:31;top:calc(14px + env(safe-area-inset-top,0px));right:calc(16px + env(safe-area-inset-right,0px))}
 .su-t{min-height:48px;padding-right:176px}.su-panel{width:min(430px,100%);right:0}
@@ -701,9 +704,10 @@ html.suona.bare .su-t,html.suona.bare .su-msg,html.suona.bare .su-c2,html.suona.
     <div class="su-v su-gr"><button type="button" id="su-nl" aria-label="Un giro in meno">−</button><label for="su-n"><span id="su-gl">Giri</span> <b id="su-gn" data-notr></b><input id="su-n" type="text" inputmode="numeric" maxlength="2" autocomplete="off" placeholder="∞" aria-label="Numero di giri, vuoto per suonare senza fine"></label><button type="button" id="su-np" aria-label="Un giro in più">+</button><button type="button" class="su-end" id="su-end" aria-pressed="false">Finale</button></div>
     <div class="su-v"><button type="button" id="su-less" aria-label="Più lento">−</button><span>♩ <b id="su-bpm">120</b></span><button type="button" id="su-more" aria-label="Più veloce">+</button></div>
     <i class="su-br"></i>
+    <button class="su-new su-nuo" id="su-new" type="button"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><path d="M17 3l4 4-4 4V8h-2.2l-8.6 9H3v-2h2.4l8.6-9H17zM3 6h3.2l2.4 2.5-1.4 1.5L5.4 8H3zm14 7l4 4-4 4v-3h-3l-2.6-2.7 1.4-1.5L14.8 16H17z"/></svg><span>Nuovo</span></button>
     <button type="button" class="su-stop" id="su-stop" aria-label="Stop, si ricomincia dall’inizio" title="Stop" disabled><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2.5"/></svg></button>
     <button class="su-play" id="su-play" type="button" aria-label="Play"><svg class="a" viewBox="0 0 24 24" width="32" height="32" fill="currentColor" aria-hidden="true"><path d="M8 4.5v15l12-7.5z"/></svg><svg class="b" viewBox="0 0 24 24" width="32" height="32" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg></button>
-    <div class="su-g"><button class="su-new" id="su-new" type="button"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><path d="M17 3l4 4-4 4V8h-2.2l-8.6 9H3v-2h2.4l8.6-9H17zM3 6h3.2l2.4 2.5-1.4 1.5L5.4 8H3zm14 7l4 4-4 4v-3h-3l-2.6-2.7 1.4-1.5L14.8 16H17z"/></svg><span>Nuovo</span></button><button class="su-new" id="su-lib" type="button"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h9M4 18h6"/><circle cx="17" cy="15" r="3.4"/><path d="M19.6 17.6L22 20"/></svg><span>Brani</span></button><button class="su-new" id="su-cron" type="button"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.2 9.2A8.4 8.4 0 1 1 3.6 13M3.6 4.6v4.8h4.8M12 7.8V12l3 2"/></svg><span>Cronologia</span></button></div>
+    <div class="su-g"><button class="su-new" id="su-lib" type="button"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h9M4 18h6"/><circle cx="17" cy="15" r="3.4"/><path d="M19.6 17.6L22 20"/></svg><span>Brani</span></button><button class="su-new" id="su-cron" type="button"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.2 9.2A8.4 8.4 0 1 1 3.6 13M3.6 4.6v4.8h4.8M12 7.8V12l3 2"/></svg><span>Cronologia</span></button></div>
   </div>
 </section>
 <div class="wrap">
@@ -8114,7 +8118,7 @@ function suTempo(d) {
 }
 $('su-play').addEventListener('click', () => $('playbtn').click());
 $('su-stop').addEventListener('click', () => { $('stopbtn').click(); $('su-grid').scrollTop = 0; });
-$('su-new').addEventListener('click', () => { if (state.paused) stopPlayback(); $('gen').click(); });
+$('su-new').addEventListener('click', () => { if (state.playing) stopPlayback(); $('gen').click(); });                    /* niente parte finche' non si preme Play */
 $('su-studia').addEventListener('click', () => suMode(false));
 $('su-suona').addEventListener('click', () => suMode(true));
 /* giri: numero libero da 0 (senza fine) a 99, accanto a Play. Mentre suona si vede a che giro si e'; "Finale" chiude prima, e toccato di nuovo ci ripensa */
