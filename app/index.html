@@ -735,7 +735,7 @@ html.suona.bare #suona{padding:calc(6px + env(safe-area-inset-top,0px)) calc(6px
   <div id="ir-main">
     <input id="ir-q" type="search" placeholder="Cerca titolo o autore" aria-label="Cerca titolo o autore" autocomplete="off" autocapitalize="off" spellcheck="false">
     <div class="ir-f"><select id="ir-pl" aria-label="Playlist"></select><span id="ir-n"></span><button type="button" class="btn sm" id="ir-rnd">Uno a caso</button></div>
-    <div class="ir-azw" id="ir-azw"><div class="ir-list" id="ir-list" data-notr></div><div class="ir-az" id="ir-az" role="slider" tabindex="0" aria-orientation="vertical" aria-label="Vai alla lettera" data-notr></div><div class="ir-azb" id="ir-azb" aria-hidden="true" data-notr><span></span></div></div>
+    <div class="ir-azw" id="ir-azw"><div class="ir-list" id="ir-list" data-notr></div><div class="ir-az" id="ir-az" role="slider" tabindex="0" aria-orientation="vertical" aria-label="Vai alla lettera"></div><div class="ir-azb" id="ir-azb" aria-hidden="true" data-notr><span></span></div></div>
   </div>
   <div id="ir-cron" hidden><div class="ir-list" id="cr-list"></div><button type="button" class="btn sm" id="cr-del">Svuota la cronologia</button></div>
   <div id="ir-add" hidden>
@@ -8155,7 +8155,7 @@ const CO_P = {
   min: [['M10', 'n0', 'D'], ['M3', 'M5', 'A', DOR]], eol: [['M10', 'n0', 'D'], ['M8', 'M10', 'A', EOL]], fri: [['M3', 'n5', 'D'], ['M1', 'M3', 'A', FRI]],
   m6: [['n0', 'n2', 'D'], ['M5', 'M7', 'A', MEL]], mM: [['M5', 'M7', 'D', MEL]], hd: [['n3', 'n5', 'D'], ['M6', 'M8', 'A', LOC]], dim: [['d0', 'd2', 'D'], ['M2', 'M8', 'A', DIMI], ['M5', 'M11', 'A', DIMI]],
   dom: [['n7', 'n9', 'D'], ['M10', 'M0', 'A', MIX], ['M0', 'M2', 'A', LDO], ['M6', 'M8', 'F', ALT], ['M0', 'M6', 'F', DIMI]], d11: [['M0', 'M2', 'D', LDO], ['M6', 'M8', 'F', ALT]],
-  d9: [['M0', 'M1', 'D', FRD], ['M0', 'M6', 'A', DIMI], ['M6', 'M8', 'A', ALT]], d13: [['M0', 'M1', 'D', FRD], ['M6', 'M8', 'A', ALT]], alt: [['M6', 'M8', 'D', ALT], ['n1', 'n3', 'A', ALT]],
+  d9: [['M0', 'M1', 'D', FRD], ['M0', 'M6', 'A', DIMI], ['M6', 'M8', 'A', ALT]], d13: [['M10', 'M0', 'D'], ['M0', 'M1', 'A', FRD], ['M6', 'M8', 'A', ALT]], alt: [['M6', 'M8', 'D', ALT], ['n1', 'n3', 'A', ALT]],
   s9: [['M5', 'n7', 'D', SOSP]], sus: [['M5', 'n7', 'D', SOSP]], aug: [['a0', 'a2', 'D', 'Insieme formano la scala esatonale.']]
 };
 const CO_S = { M: '', n: 'm', d: '\u00B0', a: '+' };
@@ -8201,7 +8201,9 @@ function coText(c, o, next) {
   if (ris) T.push('Suono alterato, risolve su', [nice(next.rootName) + symText(next) + '.']);
   return T;
 }
-function coList(c) { const f = CO[coFam(c)]; return { p: f.p.map(e => coOpt(c, e)), t: f.t.map(e => coOpt(c, e)), c: (CO_P[coFam(c)] || []).map(e => coPair(c, e)) }; }
+function coList(c) { const f = CO[coFam(c)]; return { p: f.p.map(e => coOpt(c, e)), t: f.t.map(e => coOpt(c, e)), c: coDuo(c) }; }
+/* su 7♭9 viene prima la coppia della scala consigliata: frigia dominante o diminuita */
+function coDuo(c) { const f = coFam(c); let P = CO_P[f] || []; if (f === 'd9' && /^diminuita/.test((scaleList(c)[0] || { nm: '' }).nm)) P = [['M0', 'M6', 'D', DIMI], ['M0', 'M1', 'A', FRD], P[2]]; return P.map(e => coPair(c, e)); }
 
 /* ---------- la scheda ---------- */
 const STU = { tab: 'a', more: {}, L: [], on: -1, tm: [] };
@@ -9050,7 +9052,7 @@ function stPath(list) {
   }); return R;
 }
 function stCard() {
-  const s = ST.steps[ST.step], ix = c => state.prog.chords.indexOf(c), [a, z] = range(), on = loopRange() && a === s.b0 - 1 && z === s.b1, W = { p: stPath(s.list), t: stTri(s.list), c: stDuo(s.list) }, V = ['p', 't', 'c'].filter(k => W[k].length), nm = x => (x.o.kind === 'c' ? '<span data-notr>' + esc(x.o.nm.join(' \u00B7 ')) + '</span>' : '<span data-notr>' + esc(x.o.root) + '</span> <span>' + x.o.w + '</span>');
+  const s = ST.steps[ST.step], ix = c => state.prog.chords.indexOf(c), [a, z] = range(), on = loopRange() && a === s.b0 - 1 && z === s.b1, W = { p: stPath(s.list), t: stTri(s.list), c: stDuo(s.list) }, V = ['p', 't', 'c'].filter(k => W[k].length), nm = x => (x.o.kind === 'c' ? '<span data-notr>' + esc(x.o.nm.join(' \u00B7 ')) + '</span>' : x.o.kind === 'M' || x.o.kind === 'n' ? '<span data-notr>' + esc(x.o.root + CO_S[x.o.kind]) + '</span>' : '<span data-notr>' + esc(x.o.root) + '</span> <span>' + x.o.w + '</span>');
   ST.pt = V.includes(ST.pu) ? ST.pu : V[0]; const pa = W[ST.pt] || [];
   $('bcard').innerHTML = '<div class="bch"><button type="button" class="stc" data-go="-1" aria-label="Passaggio precedente">' + ST_I.l + '</button><div><div class="bcs" data-notr>' + s.list.map(c => '<button type="button" data-c="' + ix(c) + '"><span class="sym">' + symHTML(c) + '</span></button>').join('') + '</div><small><span>' + (s.b0 === s.b1 ? 'Battuta ' + s.b0 : 'Battute ' + s.b0 + '\u2013' + s.b1) + '</span> <span data-notr>\u00B7 ' + (ST.step + 1) + '/' + ST.steps.length + '</span></small></div><button type="button" class="stc" data-go="1" aria-label="Passaggio successivo">' + ST_I.r + '</button></div>' +
     '<p>' + esc(s.text) + '</p>' + (s.tags.length ? '<p class="bct">' + esc(s.tags.join(' \u00B7 ')) + '</p>' : '') +
