@@ -176,6 +176,13 @@ details.more[open] > summary { margin-bottom: 12px; }
 .solorow { display: block; width: 100%; height: auto; overflow: visible; }
 .beam { stroke: var(--ink); stroke-width: 3.4; }
 .stxt { fill: var(--ink); font: 700 11px var(--display), sans-serif; }
+.tsig { fill: var(--ink); font: 800 15px var(--display), sans-serif; }
+.sgm { text-decoration: none; font: 700 .72rem/1 var(--display), sans-serif; letter-spacing: 0; color: var(--muted); }
+.su-sg { position: absolute; right: 9px; top: 7px; z-index: 1; font: 700 .78rem/1 var(--display), sans-serif; color: var(--muted); pointer-events: none; }
+.nar .su-sg { right: 6px; top: 4px; font-size: .68rem; }
+.su-b.on .su-sg { color: inherit; right: 13px; top: 11px; }
+.nar .su-b.on .su-sg { right: 11px; top: 8px; }
+.nar .su-b.many:has(.su-sg) { padding-top: 14px; }
 .sdeg { fill: var(--muted); font: 600 11px var(--display), sans-serif; }
 .siv { font-size: 10px; }
 .arpb { fill: none; stroke: var(--accent); stroke-width: 1.4; }
@@ -593,7 +600,7 @@ html[data-st=accordi] #insp-x,html[data-st=accordi] .stg{display:none}html[data-
 html[data-st=accordi] .stut{position:static;max-width:none;background:var(--panel);box-shadow:none;margin-bottom:11px}html[data-st=accordi] .insp[data-tab=a] .grp:not(.vcg){display:none}html[data-st=accordi] .insp[data-tab=a] .vcg{border:0;padding-top:0}html[data-st=accordi] .insp[data-tab=a] .igr{column-count:1;border:0;margin:0}
 html[data-st=crea] .insp .stut,html[data-st=crea] .insp .stu{display:none}html[data-st=crea] .insp{bottom:var(--sb)}html[data-st=crea] .kbpan.kbon .insp{bottom:calc(var(--sb) + var(--dk,140px));max-height:max(190px,calc(100dvh - var(--sb) - var(--dk,140px) - 190px))}
 /* il brano */
-.bgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin-bottom:12px}.bgc{--k:var(--accent);--ki:var(--accent-ink);appearance:none;position:relative;min-width:0;height:40px;border:0;border-radius:9px;padding:0 7px;background:color-mix(in srgb,var(--k) 15%,var(--panel));color:var(--ink);font:inherit;display:flex;align-items:center;gap:5px;cursor:pointer;overflow:hidden}.bgc.br{grid-column-start:1}.bgc .sym{flex:none;font-family:var(--display);font-weight:700;font-size:calc(1.42rem*var(--z,1));line-height:1}.bgc>i{position:absolute;top:3px;right:6px;font-style:normal;font-size:.68rem;font-weight:800;line-height:1;color:var(--k)}
+.bgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin-bottom:12px}.bgc{--k:var(--accent);--ki:var(--accent-ink);appearance:none;position:relative;min-width:0;height:40px;border:0;border-radius:9px;padding:0 7px;background:color-mix(in srgb,var(--k) 15%,var(--panel));color:var(--ink);font:inherit;display:flex;align-items:center;gap:5px;cursor:pointer;overflow:hidden}.bgc.br{grid-column-start:1}.bgc .sym{flex:none;font-family:var(--display);font-weight:700;font-size:calc(1.42rem*var(--z,1));line-height:1}.bgc>.sgm{position:absolute;bottom:3px;right:6px;font-size:.62rem}.bgc.on>.sgm{color:inherit}.bgc>i{position:absolute;top:3px;right:6px;font-style:normal;font-size:.68rem;font-weight:800;line-height:1;color:var(--k)}
 .bgc.sel{background:color-mix(in srgb,var(--k) 34%,var(--panel));box-shadow:inset 0 0 0 2.5px var(--k)}.bgc.on{background:var(--k);color:var(--ki)}.bgc.on>i{color:var(--ki)}
 .stc{appearance:none;flex:none;width:44px;height:44px;padding:0;border:1.5px solid var(--rule);border-radius:50%;background:var(--panel);color:var(--ink);display:grid;place-items:center;cursor:pointer}.stc:disabled{opacity:.38;cursor:default}.stc[aria-pressed=true],.stc[aria-expanded=true]{background:var(--accent-soft);border-color:var(--accent)}
 .bcard{background:var(--panel);border:1.5px solid var(--rule);border-radius:18px;padding:13px;margin-bottom:16px}.bch{display:flex;align-items:center;gap:8px;text-align:center}.bch>div{flex:1;min-width:0}.bch>div>small{color:var(--muted);font-size:.9rem}.bcs{display:flex;flex-wrap:wrap;justify-content:center;gap:0 4px}.bcs button{appearance:none;border:0;background:none;color:var(--ink);font:inherit;padding:4px 7px;min-height:40px;border-radius:10px;cursor:pointer}.bcs .sym{font-family:var(--display);font-weight:700;font-size:1.5rem;line-height:1}
@@ -1808,7 +1815,9 @@ function applyRhythm(bars, ctx) {
   bars.forEach(b => setBarDurations(b, M, hr === 'varied', rng));
   if (ctx.ant) bars.forEach((b, i) => { if (i > 0 && rng() < 0.35) b[0].ant = true; });
 }
-function setBarDurations(b, M, varied, rng) {
+/* L = durata della battuta, se e' piu' corta del metro (brani che cambiano metro) */
+function setBarDurations(b, M, varied, rng, L) {
+  if (L && L !== M.bpb) { const k = b.length, q = Math.floor(L / k), r = Math.round(L - q * k); b.forEach((c, i) => { c.beats = q < 1 || L % 1 ? L / k : q + (i < r ? 1 : 0); }); return; }
   if (b.length === 1) { b[0].beats = M.bpb; return; }
   let pat = M.even;
   if (b.length === 2 && varied && M.alt.length && rng() < 0.45) pat = pick(M.alt, rng);
@@ -2199,6 +2208,33 @@ function addBass(chords, spec, feel) {
   chords.forEach(ch => { ch.bassNotes = ch.bassLine.map(m => spellMidi(m, ch)); });
 }
 
+/* ---------- brani che cambiano metro ----------
+   La griglia resta regolare: ogni battuta occupa bpb movimenti "di griglia", ma quelle elencate in spec.bl (indice -> movimenti) durano meno e la parte che manca non si suona.
+   Tutto il motore (assoli, accompagnamento, analisi) ragiona in movimenti di griglia; chi suona, scrive il MIDI o muove il cursore passa al tempo vero con atReal, toReal e toGrid */
+function barLen(spec, b) { const v = spec.bl && spec.bl[b]; return v || METERS[spec.meter].bpb; }
+function hasShort(spec) { return !!spec.bl && Object.keys(spec.bl).length > 0; }
+/* metro di una battuta come si scrive: 4/4, 2/4, 6/8 */
+function barSig(spec, b) { const L = barLen(spec, b), M = METERS[spec.meter], tw = spec.style === 'dodici'; if (tw) return Math.round(L * 3) + '/8'; if (L === M.bpb) return M.id; return L % 1 || M.den === 8 ? Math.round(L * 2) + '/8' : L + '/4'; }
+/* battute dove il metro cambia rispetto a quella prima (e la prima del brano): numero -> scritta */
+function sigMarks(spec) { const r = {}; if (!hasShort(spec)) return r; let p = null; spec.bars.forEach((x, b) => { const s = barSig(spec, b); if (s !== p) r[b] = s; p = s; }); return r; }
+/* movimento vero a cui comincia la battuta b (anche oltre il primo giro) */
+function atReal(prog, b) { if (!prog.at) return b * prog.bpb; const n = prog.nbars, q = Math.floor(b / n); return q * prog.at[n] + prog.at[b - q * n]; }
+const lenAt = (prog, b) => (prog.at ? atReal(prog, b + 1) - atReal(prog, b) : prog.bpb);
+/* da movimenti veri a movimenti di griglia, contati dalla battuta from */
+function toGrid(prog, from, x) { if (!prog.at) return x; const y = atReal(prog, from) + x; let b = from; while (atReal(prog, b + 1) <= y + 1e-9 && b < from + 20000) b++; return (b - from) * prog.bpb + Math.max(0, y - atReal(prog, b)); }
+/* il contrario, per un istante qualsiasi: nella parte che manca il tempo sta fermo */
+function toTime(prog, v) { if (!prog.at) return v; const b = Math.floor(v / prog.bpb + 1e-9); return atReal(prog, b) + Math.min(v - b * prog.bpb, lenAt(prog, b)); }
+/* eventi { t, d } dai movimenti di griglia a quelli veri: quello che cade nella parte che manca sparisce, tranne cio' che anticipa di un soffio la battuta dopo */
+function toReal(prog, L, from, to) {
+  if (!prog.at) return L; const B = prog.bpb, a0 = atReal(prog, from), out = [];
+  L.forEach(e => {
+    const x = e.t + from * B, b = Math.max(from, Math.min(to - 1, Math.floor(x / B + 1e-6))), p = x - b * B, n = lenAt(prog, b); let s;
+    if (n >= B - 1e-6 || p <= n - 0.04) s = atReal(prog, b) + p; else if (p >= B - 0.07) s = atReal(prog, b + 1) - Math.max(0, B - p); else return;
+    const o = Object.assign({}, e, { t: s - a0 }); if (e.d) { const z = x + e.d, c = Math.max(from, Math.min(to - 1, Math.ceil(z / B - 1e-6) - 1)); o.d = Math.max(0.1, atReal(prog, c) + Math.min(z - c * B, c === to - 1 ? 1e9 : lenAt(prog, c)) - s); } out.push(o);
+  });
+  return out;
+}
+function evReal(prog, ev, from, to) { return prog.at ? { piano: toReal(prog, ev.piano, from, to), bass: toReal(prog, ev.bass, from, to), drums: toReal(prog, ev.drums, from, to), total: atReal(prog, to) - atReal(prog, from) } : ev; }
 /* ---------- analisi completa: dalla specifica alla progressione ---------- */
 function finalize(spec, o) {
   o = o || {};
@@ -2208,11 +2244,11 @@ function finalize(spec, o) {
   const st = STYLES[spec.style] || STYLES.standard;
   const feel = spec.meter === '4/4' || st.feel === 'pop' ? st.feel : M.den === 4 && ['bossa', 'samba', 'latin', 'funk'].includes(st.feel) ? 'pari' : 'swing';      /* pari = ottavi dritti nei metri che non sono 4/4 */
   const chords = [];
-  let start = 0;
+  let start = 0; const sh = hasShort(spec), at = sh ? [0] : null;
   spec.bars.forEach((b, bi) => {
-    let off = 0;
+    let off = 0; if (sh) { start = bi * M.bpb; at.push(at[bi] + barLen(spec, bi)); }
     b.forEach((d, ci) => {
-      chords.push({ deg: d.deg, q: d.q, beats: d.beats, tags: d.tags || [], ant: !!d.ant, ped: !!d.ped, bs: d.bs || 0, vc: d.vc || undefined, bar: bi, ci, start, off });
+      chords.push({ deg: d.deg, q: d.q, beats: d.beats, tags: d.tags || [], ant: !!d.ant && !(sh && ci === 0 && bi && barLen(spec, bi - 1) < M.bpb), ped: !!d.ped, bs: d.bs || 0, vc: d.vc || undefined, bar: bi, ci, start, off });
       start += d.beats; off += d.beats;
     });
   });
@@ -2252,7 +2288,7 @@ function finalize(spec, o) {
   addBass(chords, spec, feel);
   return {
     spec, key, mode: spec.mode, meter: M, bpb: M.bpb, nbars: spec.bars.length, chords, level: spec.level, feel,
-    sections: spec.sections || [], template: spec.formName, style: st, beatsTotal: spec.bars.length * M.bpb
+    sections: spec.sections || [], template: spec.formName, style: st, beatsTotal: sh ? at[at.length - 1] : spec.bars.length * M.bpb, at
   };
 }
 function chordText(ch) { return (ch.rootLabel + ch.sym + (ch.slash ? '/' + ch.slash : '')).replace(/\u266D/g, 'b').replace(/\u266F/g, '#').replace(/\u00B0/g, 'dim'); }
@@ -2533,7 +2569,7 @@ function endHits(prog, bpm, cls) {
   const sp = prog.spec, pop = prog.feel === 'pop', f = prog.chords.find(c => c.deg === 0), minor = prog.mode === 'minor', ballad = isBallad(prog, cls || bpm);
   let q = minor ? (pop ? 'm' : 'm6') : pop ? 'M' : '6';
   if (f) { if (f.q === '7' || f.q === '9' || f.q === '13') q = minor ? q : pop ? '7' : '13'; else if (!minor && ['maj7', 'maj9', 'maj7#11'].includes(f.q)) q = 'maj9'; else if (minor && ['m7', 'm9', 'm11'].includes(f.q)) q = 'm9'; }
-  const c = finalize(Object.assign({}, sp, { bars: [[{ deg: 0, q, beats: prog.bpb, tags: [] }]], sections: [], locks: [], solo: undefined })).chords[0];
+  const c = finalize(Object.assign({}, sp, { bars: [[{ deg: 0, q, beats: prog.bpb, tags: [] }]], bl: undefined, sections: [], locks: [], solo: undefined })).chords[0];
   const d = 3.2 * bpm / 60, notes = c.voicing.tones.map(x => x.midi), roll = ballad ? 0.09 : pop ? 0 : 0.03, root = c.bassLine[0];
   const piano = roll ? notes.map((n, i) => ({ t: i * roll, d: d - i * roll, notes: [n], v: ballad ? 62 : 78 })) : [{ t: 0, d, notes, v: 82 }];
   const drums = ballad ? [{ t: 0, note: 40, v: 62, d: 2 }, { t: 0, note: 49, v: 56 }, { t: 0, note: 36, v: 40 }] : [{ t: 0, note: 36, v: pop ? 104 : 78 }, { t: 0, note: 49, v: pop ? 92 : 76 }];
@@ -2541,7 +2577,7 @@ function endHits(prog, bpm, cls) {
   return { piano, bass: [{ t: 0, d, note: root, v: ballad ? 88 : 96 }], drums, sec: 3.8 };
 }
 /* rallentando dell'ultima battuta: quanto in ritardo (in movimenti) arriva un evento a x (0-1) dentro la battuta */
-function ritard(prog, bpm) { const k = isBallad(prog, bpm) ? 0.34 : prog.feel === 'pop' ? (bpm < 84 ? 0.2 : 0) : prog.feel === 'swing' && bpm < 150 ? 0.1 : 0; return x => k * prog.bpb * x * x / 2; }
+function ritard(prog, bpm, L) { const k = isBallad(prog, bpm) ? 0.34 : prog.feel === 'pop' ? (bpm < 84 ? 0.2 : 0) : prog.feel === 'swing' && bpm < 150 ? 0.1 : 0; return x => k * (L || prog.bpb) * x * x / 2; }
 
 const popGroups = M => (M.id === '6/4' ? [4, 2] : GROUPS[M.id]);
 /* ---------- accompagnamento pop: ottavi dritti, la stessa figura per tutto il brano, carattere secondo il tempo ----------
@@ -2619,15 +2655,16 @@ function trackBytes(events, endTick) {
 /* o.expr = esecuzione espressiva, o.follow = la base segue l'assolo (come nell'ascolto) */
 function buildMidi(prog, bpm, solo, onlySolo, o) {
   o = o || {};
-  const PPQ = 480, ev0 = buildEvents(prog, null, null, bpm), ev = ev0, M = prog.meter, NC = solo && solo.N ? solo.N : 1;
+  const PPQ = 480, ev0 = buildEvents(prog, null, null, bpm), ev = { total: prog.beatsTotal }, M = prog.meter, NC = solo && solo.N ? solo.N : 1;
   const tk = beats => Math.max(0, Math.round(beats * PPQ));
-  const evC = []; for (let c = 0; c < NC; c++) { let q = ev0; q = warpBase(q, prog, bpm); if (o.follow && solo) q = followSolo(q, solo, prog, 0, prog.nbars, c, bpm, true); evC.push(q); }
+  const evC = []; for (let c = 0; c < NC; c++) { let q = ev0; q = warpBase(q, prog, bpm); if (o.follow && solo) q = followSolo(q, solo, prog, 0, prog.nbars, c, bpm, true); evC.push(evReal(prog, q, 0, prog.nbars)); }
   const mpq = Math.round(60000000 / bpm);
   const meta = [
     { tick: 0, bytes: metaName('Over the Changes') },
     { tick: 0, bytes: [0xff, 0x51, 3, (mpq >> 16) & 255, (mpq >> 8) & 255, mpq & 255] },
     { tick: 0, bytes: [0xff, 0x58, 4, M.num, Math.log2(M.den), 24, 8] }
   ];
+  if (prog.at) { meta.pop(); const S = sigMarks(prog.spec); for (let c = 0; c < NC; c++) for (let b = 0; b < prog.nbars; b++) if (S[b]) { const [n, d] = S[b].split('/').map(Number); meta.push({ tick: tk(atReal(prog, c * prog.nbars + b)), bytes: [0xff, 0x58, 4, n, Math.log2(d), 24, 8] }); } }
   const pn = [{ tick: 0, bytes: metaName('Piano') }, { tick: 0, bytes: [0xc0, 0] }];
   for (let c = 0; c < NC; c++) evC[c].piano.forEach(e => e.notes.forEach(n => {
     pn.push({ tick: tk(e.t + c * ev.total), bytes: [0x90, n, e.v], order: 1 });
@@ -2647,7 +2684,7 @@ function buildMidi(prog, bpm, solo, onlySolo, o) {
   const tracks = onlySolo && solo ? [trackBytes(meta, END)] : [trackBytes(meta, END), trackBytes(pn, END), trackBytes(bs, END), trackBytes(dr, END)];
   if (solo && typeof soloEvents === 'function') {
     const sl = [{ tick: 0, bytes: metaName('Assolo') }, { tick: 0, bytes: [0xc2, 65] }];
-    (o.expr ? soloPerf(solo, prog, 0, prog.nbars * NC, bpm) : soloEvents(solo, prog, 0, prog.nbars * NC, bpm)).forEach(e => {
+    toReal(prog, o.expr ? soloPerf(solo, prog, 0, prog.nbars * NC, bpm) : soloEvents(solo, prog, 0, prog.nbars * NC, bpm), 0, prog.nbars * NC).forEach(e => {
       sl.push({ tick: tk(e.t), bytes: [0x92, e.note, e.v], order: 1 });
       sl.push({ tick: tk(e.t + e.d), bytes: [0x82, e.note, 0], order: 0 });
     });
@@ -2694,7 +2731,8 @@ function buildMusicXml(prog, notes, title, nChoruses) {
   });
   if (cur < total * mDiv) segs.push({ s: cur, e: total * mDiv, n: null });
   const cuts = new Set();
-  for (let m = 0; m < total; m++) cuts.add(m * mDiv);
+  const mL = m => Math.round(lenAt(prog, m) * DIV), SG = prog.at ? sigMarks(prog.spec) : {};                       /* durata vera di ogni battuta */
+  for (let m = 0; m < total; m++) { cuts.add(m * mDiv); if (mL(m) < mDiv) cuts.add(m * mDiv + mL(m)); }
   for (let c = 0; c < NC; c++) prog.chords.forEach(ch => cuts.add(Math.round((ch.start + c * nb * bpb) * DIV)));
   const cs = [...cuts].sort((a, b) => a - b), cutAt = new Map();
   const cutList = cs.slice(), flat = [];
@@ -2714,7 +2752,8 @@ function buildMusicXml(prog, notes, title, nChoruses) {
   for (let m = 0; m < total; m++) {
     let x = '<measure number="' + (m + 1) + '">';
     if (m === 0) x += '<attributes><divisions>' + DIV + '</divisions><key><fifths>' + xmlFifths(prog) + '</fifths></key><time><beats>' + M.num + '</beats><beat-type>' + M.den + '</beat-type></time><clef><sign>G</sign><line>2</line></clef></attributes>';
-    flat.filter(g => g.s >= m * mDiv && g.s < (m + 1) * mDiv).forEach(g => {
+    { const s = SG[m % nb], h = s && (m === 0 || nb > 1) ? '<time><beats>' + s.split('/')[0] + '</beats><beat-type>' + s.split('/')[1] + '</beat-type></time>' : ''; if (h) x = m === 0 ? x.replace(/<time>.*<\/time>/, h) : x + '<attributes>' + h + '</attributes>'; }
+    flat.filter(g => g.s >= m * mDiv && g.s < m * mDiv + mL(m)).forEach(g => {
       if (chordAt.has(g.s)) x += harmony(chordAt.get(g.s));
       let pos = g.s;
       const ps = pieces(g.e - g.s, g.n);
@@ -3681,8 +3720,26 @@ function soloWithPatches(prog, seed, styleId, patches, tune, N) {
     if (c < N - 1) delete m.fin;
     out.push(m);
   }));
-  spellNotes(out, prog);
-  return Object.assign({}, base, { notes: out, N, nbOne: nb, nb: nb * N });
+  const fit = prog.at ? fitShort(out, prog, N) : out; spellNotes(fit, prog);
+  return Object.assign({}, base, { notes: fit, N, nbOne: nb, nb: nb * N });
+}
+/* brani che cambiano metro: l'assolo nasce sulla griglia regolare, poi dalle battute corte si tolgono le note che non ci stanno e si ricuce la linea:
+   la nota prima del taglio porta a quella che apre la battuta dopo. gap = crome che mancano, per chi deve sapere se due note sono attaccate */
+function fitShort(notes, prog, N) {
+  const E = prog.bpb * 2, nb = prog.nbars, S = []; for (let b = 0; b < nb * N; b++) { const n = lenAt(prog, b) * 2; if (n < E - 1e-6) S.push({ a: b * E + n, z: (b + 1) * E, b }); } if (!S.length) return notes;
+  const info = prog.chords.map(c => scaleList(c)[0].pcs); let L = notes.map(n => Object.assign({}, n));
+  S.forEach(({ a, z }) => {
+    const cut = L.filter(n => n.e >= a - 1e-6 && n.e < z - 1e-6); if (cut.length) { L = L.filter(n => !cut.includes(n)); const w = cut[cut.length - 1], end = w.e + w.len; if (end > z + 1e-6 && !L.some(n => Math.abs(n.e - z) < 1e-6)) { const o = Object.assign({}, w, { e: z, len: Math.round((end - z) * 6) / 6, tie: false, tri: 0 }); o.t = o.e / 2; o.d = o.len / 2; L.push(o); L.sort((x, y) => x.e - y.e); } }   /* un anticipo diventa la nota che apre la battuta */
+    const i = L.findIndex(n => n.e >= z - 1e-6), k = (i < 0 ? L.length : i) - 1, x = L[k], y = L[k + 1]; if (!x || x.e + x.len < a - 1e-6) return;
+    const over = x.e + x.len > z + 1e-6; if (over) { x.tie = true; return; }
+    x.len = Math.round((a - x.e) * 6) / 6; x.d = x.len / 2; x.tie = false; const join = !!y && Math.abs(y.e - z) < 1e-6; x.end = !join; if (!join) return; x.gap = z - a;
+    if (!cut.length || x.len > 2 || x.tri) return; const w = x.midi, pv = L[k - 1], on = pv && Math.abs(pv.e + pv.len - x.e) < 1e-3 ? pv.midi : null, ok = m => m !== y.midi && m !== on && (on === null || Math.abs(m - on) <= 7);
+    if (Math.abs(w - y.midi) <= 4 && w !== y.midi) return; const pcs = info[x.pci != null ? x.pci : x.ci];
+    const C = [1, -1, 2, -2, 3, -3, 4, -4].map(d => y.midi + d).filter(m => m >= 55 && m <= 90 && ok(m)).map(m => ({ m, c: (pcs.includes(m % 12) ? 0 : Math.abs(m - y.midi) === 1 ? 1.5 : 9) + Math.abs(m - y.midi) * 0.4 + (on === null ? 0 : Math.abs(m - on) * 0.35) })).sort((p, q) => p.c - q.c)[0];
+    if (!C) return; x.midi = C.m; x.kind = pcs.includes(C.m % 12) ? 'soft' : 'approach'; x.deg = ((C.m % 12 - prog.chords[x.ci].rootPc) + 24) % 12;
+  });
+  if (L.length && notes.some(n => n.fin) && !L.some(n => n.fin)) L[L.length - 1].fin = true;
+  return L;
 }
 function soloEvents(solo, prog, from, to, bpm) {
   const M = prog.meter, t0 = from * prog.bpb, t1 = to * prog.bpb, swing = isSwing(prog);
@@ -4183,11 +4240,11 @@ function soloPerf(solo, prog, from, to, bpm, o) {
   const sw = t => { if (!swing) return t; const b = Math.floor(t + 1e-9), f = t - b; return near(f, 0.5) ? b + r : near(f, 0.25) ? b + r / 2 : near(f, 0.75) ? b + (1 + r) / 2 : t; };
   const lay = o.human && swing ? Math.max(0, Math.min(1, (230 - bpm) / 110)) * 0.026 * bpm / 60 : 0;
   /* per ogni frase (note senza pause in mezzo) dov'e' la nota piu' alta: ci si arriva crescendo e se ne esce calando */
-  const phr = []; { let a = 0; for (let i = 0; i < N.length; i++) if (i === N.length - 1 || Math.abs(N[i].e + N[i].len - N[i + 1].e) > 1e-4) { let t = a; for (let j = a; j <= i; j++) if (N[j].midi > N[t].midi) t = j; for (let j = a; j <= i; j++) phr[j] = i - a < 2 ? 0 : j <= t ? -7 + 14 * (t === a ? 1 : (j - a) / (t - a)) : 7 - 13 * (j - t) / (i - t); a = i + 1; } }
+  const phr = []; { let a = 0; for (let i = 0; i < N.length; i++) if (i === N.length - 1 || Math.abs(N[i].e + N[i].len + (N[i].gap || 0) - N[i + 1].e) > 1e-4) { let t = a; for (let j = a; j <= i; j++) if (N[j].midi > N[t].midi) t = j; for (let j = a; j <= i; j++) phr[j] = i - a < 2 ? 0 : j <= t ? -7 + 14 * (t === a ? 1 : (j - a) / (t - a)) : 7 - 13 * (j - t) / (i - t); a = i + 1; } }
   const out = [];
   N.forEach((n, i) => {
     if (n.t < t0 - 1e-9 || n.t >= t1 - 1e-9) return;
-    const pv = N[i - 1], nx = N[i + 1], cP = pv && Math.abs(pv.e + pv.len - n.e) < 1e-4, cN = nx && Math.abs(n.e + n.len - nx.e) < 1e-4;
+    const pv = N[i - 1], nx = N[i + 1], cP = pv && Math.abs(pv.e + pv.len + (pv.gap || 0) - n.e) < 1e-4, cN = nx && Math.abs(n.e + n.len + (n.gap || 0) - nx.e) < 1e-4;
     const off = !near(n.e % 2, 0) && near(n.e % 1, 0), on = near(n.e % 2, 0), h = jit(n.e * 3.7 + solo.seed % 97), short = n.len <= 1;
     const peak = (!cP || n.midi > pv.midi) && (!cN || n.midi >= nx.midi), same = cN && nx.midi === n.midi;
     const s = sw(n.t), e = Math.min(t1, sw(n.t + n.d)), sec = (e - s) * 60 / bpm;
@@ -4220,7 +4277,7 @@ function soloShape(solo) {
 /* la base ascolta l'assolo: piano piu' leggero quando l'assolo e' fitto e risposte nelle pause; batteria e basso crescono con l'arco. c = giro */
 function followSolo(ev, solo, prog, from, to, c, bpm, swung) {
   const bpb = prog.bpb, base = ((c || 0) * (solo.nbOne || 0) + from) * bpb, len = (to - from) * bpb, sh = soloShape(solo), r = swung ? swingR(bpm) : 2 / 3, swing = isSwing(prog);
-  const ns = solo.notes.filter(n => n.t + n.d > base - 2 && n.t < base + len + 2).map(n => ({ a: n.t - base, b: n.t + n.d - base }));
+  const ns = solo.notes.filter(n => n.t + n.d > base - 2 && n.t < base + len + 2).map(n => ({ a: n.t - base, b: n.t + n.d + (n.gap || 0) / 2 - base }));
   const lev = t => sh[Math.max(0, Math.min(sh.length - 1, Math.floor((base + t) / bpb + 1e-9)))], on = (a, b) => ns.filter(n => n.a >= a - 1e-6 && n.a < b).length, sil = t => !ns.some(n => n.a < t + 0.75 && n.b > t - 0.5);
   const key = t => jit(Math.floor((t + base + 0.04) * 2) * 1.93 + (solo.seed % 101)), cl = v => Math.max(1, Math.min(124, Math.round(v)));
   const starts = prog.chords.map(x => x.start - from * bpb);
@@ -4400,6 +4457,8 @@ function trRhythm(notes, spb, swing, r0, total, wide) {
   out.forEach((o, k) => { const nx = out[k + 1]; if (nx && nx.tri === 2) o.tri = 1; });
   return { notes: out, r: best.r, shift: best.dl * spb };
 }
+/* brani che cambiano metro: le crome riconosciute sono in tempo vero, lo spartito le vuole sulla griglia regolare */
+function recGrid(prog, notes) { if (!prog.at) return notes; return notes.map(n => { const a = toGrid(prog, 0, n.e / 2) * 2, z = toGrid(prog, 0, (n.e + n.len) / 2 - 1e-6) * 2; return Object.assign({}, n, { e: Math.round(a * 6) / 6, len: Math.max(1 / 6, Math.round((z - a) * 6) / 6) }); }); }
 /* assolo pronto per spartito, ascolto e analisi, da una lista compatta [inizio, durata, midi, forza, terzina] (inizio e durata in sesti di croma) */
 function soloFromRec(prog, rec, N) {
   const E = Math.round(prog.bpb * 2), nb = prog.nbars, chords = prog.chords, cs = chords.map(c => Math.round(c.start * 2)), one = nb * E, tot = one * N;
@@ -4409,7 +4468,8 @@ function soloFromRec(prog, rec, N) {
     const p = x.e % one, nx = src[k + 1]; let ci = 0; cs.forEach((s, i) => { if (s <= p + 1e-6) ci = i; });
     const nc = ci + 1 < chords.length ? ci + 1 : 0, dist = (ci + 1 < chords.length ? cs[ci + 1] : one) - p, pci = x.len > dist + 1e-6 && dist <= 1 + 1e-6 ? nc : ci, inf = info[pci], m = x.midi, pc = m % 12, ix = inf.sc.pcs.indexOf(pc), adj = nx && Math.abs(nx.e - x.e - x.len) < 1e-3 ? nx.midi - m : 0;
     const tie = Math.floor(x.e / E + 1e-6) !== Math.floor((x.e + x.len - 0.1) / E);
-    return { e: x.e, len: x.len, t: x.e / 2, d: x.len / 2, midi: m, letter: 0, acc: 0, octave: 0, ci, pci, deg: ((pc - inf.root) + 12) % 12, kind: inf.ct.includes(pc) ? 'strong' : ix >= 0 ? 'soft' : 'approach', v: x.v, end: !nx || nx.e - x.e - x.len > 1e-3, fin: false, lick: false, mot: false, com: false, tie, tri: x.tri };
+    const bz = (Math.floor(x.e / E + 1e-6) + 1) * E, mis = prog.at ? (prog.bpb - lenAt(prog, Math.floor(x.e / E + 1e-6))) * 2 : 0, gap = mis && nx && Math.abs(x.e + x.len + mis - bz) < 1e-3 && Math.abs(nx.e - bz) < 1e-3 ? mis : undefined;
+    return { e: x.e, len: x.len, gap, t: x.e / 2, d: x.len / 2, midi: m, letter: 0, acc: 0, octave: 0, ci, pci, deg: ((pc - inf.root) + 12) % 12, kind: inf.ct.includes(pc) ? 'strong' : ix >= 0 ? 'soft' : 'approach', v: x.v, end: !nx || nx.e - x.e - x.len - (gap || 0) > 1e-3, fin: false, lick: false, mot: false, com: false, tie, tri: x.tri };
   });
   if (notes.length) notes[notes.length - 1].fin = true;
   const phrases = []; for (let b = 0; b < nb; b += 2) phrases.push({ b, L: Math.min(2, nb - b) });
@@ -4468,6 +4528,8 @@ function irealUnscramble(s) {
 }
 function irealScramble(s) { return irealUnscramble(s); }   /* lo scambio \u00E8 simmetrico */
 const irPc = n => (IR_LET[n[0]] + (n[1] === '#' ? 1 : n[1] === 'b' ? -1 : 0) + 12) % 12;
+/* battute piu' lunghe della griglia: come si dividono (durata/griglia) */
+const SPLIT = { '5/4': [3, 2], '6/4': [4, 2], '7/4': [4, 3], '8/4': [4, 4], '6/5': [4, 2], '5/3': [3, 2], '6/3': [3, 3], '4.5/3': [3, 1.5], '4/2': [2, 2], '3/2': [2, 1], '5/2': [2, 2, 1], '6/2': [2, 2, 2] };
 /* testo di un brano -> misure. Ogni casella vale un movimento (di solito 4 per battuta): dalla posizione delle sigle si ricavano le durate.
    Segni: {} ritornello, N1 N2 finali, *A sezioni, x battuta uguale alla precedente, r due battute uguali alle precedenti, p pausa/stesso accordo,
    (..) accordi alternativi (ignorati), S segno, Q coda, <Fine>, <D.C. al Coda>, <D.S. al Fine>, <D.C. al 2nd ending>... */
@@ -4475,17 +4537,24 @@ function irealBars(text) {
   const chordRe = /^([A-G][b#]?)((?:sus|alt|add|[0-9]+|[\^\-ho\+#b]|\([^)]*\))*)(?:\/([A-G][b#]?))?/;
   let s = text, meter = '4/4', other = null;
   /* metro: quello che vale per piu' battute. T12 = 12/8, T22 = tagliato. mix = il brano cambia metro strada facendo */
-  let twelve = false, mix = false; const cut = s.split(/T(?=\d\d)/);
+  let twelve = false, mix = false, LEN = null; const cut = s.split(/T(?=\d\d)/);
   if (cut.length > 1) {
     const W = {}; cut.slice(1).forEach(x => { const m = x[0] + '/' + x[1]; W[m] = (W[m] || 0) + Math.max(0.5, (x.match(/[|\[\]{}Z]/g) || []).length); }); const m = Object.keys(W).reduce((a, b) => (W[b] > W[a] ? b : a));
-    mix = Object.keys(W).some(x => x !== m && W[x] >= 1); if (METERS[m]) meter = m; else if (m === '1/2') twelve = true; else if (m !== '2/2') other = m; s = s.replace(/T\d\d/g, '');
+    if (METERS[m]) meter = m; else if (m === '1/2') twelve = true; else if (m !== '2/2') other = m;
+    /* metri diversi: la griglia e' quella del metro principale (o il 4/4, se il brano e' in tre ma ha battute di quattro); le battute piu' corte restano corte, quelle piu' lunghe si dividono in due */
+    if (!other && Object.keys(W).some(x => x !== m)) {
+      LEN = k => ({ '1/2': 4, '2/2': 4, '3/2': 6, '6/8': twelve ? 2 : 3, '9/8': twelve ? 3 : 4.5, '3/8': twelve ? 1 : 1.5 }[k] || (k[2] === '4' ? +k[0] : 0)); const K = Object.keys(W).map(LEN);
+      if (meter === '3/4' && K.includes(4)) meter = '4/4'; const B = METERS[meter].bpb;
+      if (K.some(l => !l || (l > B && !SPLIT[l + '/' + B]) || (meter !== '6/8' && l % 1))) { LEN = null; mix = Object.keys(W).some(x => x !== m && W[x] >= 1); }
+    }
+    if (!LEN) s = s.replace(/T\d\d/g, '');
   }
-  const bpb = meter === '6/8' ? 6 : METERS[meter].bpb;
+  const gb = METERS[meter].bpb; let cl = gb, pend = null;                    /* cl = durata della battuta che si sta leggendo */
   const bars = [], jump = { type: null, to: '' }; let cur = { chords: [], n: 0, rep: false }, rs = false, endNow = null, i = 0, two = 0, sec = null, mk = {};
   const clone = b => b.chords.map(c => Object.assign({}, c));
   const six = meter === '6/8';
   const beats = b => {                                                                   /* durate in movimenti interi, somma = bpb */
-    const L = b.chords, k = L.length; if (six) { if (k > 3) L.length = 3; L.forEach(c => { c.beats = 3 / L.length; delete c.at; }); return; }
+    const L = b.chords, bpb = cl; let k = L.length; if (six) { if (k > 3) L.length = 3; L.forEach(c => { c.beats = cl / L.length; delete c.at; }); return; }
     if (k === 1) { L[0].beats = bpb; delete L[0].at; return; }
     const n = Math.max(b.n, 1), at = L.map((c, x) => x ? Math.round(c.at / n * bpb) : 0); let ok = k <= bpb;
     for (let x = 1; x < k; x++) if (at[x] <= at[x - 1]) ok = false; if (at[k - 1] >= bpb) ok = false;
@@ -4494,14 +4563,17 @@ function irealBars(text) {
     else { const q = Math.floor(bpb / k), r = bpb - q * k; if (q < 1) { L.length = bpb; L.forEach(c => { c.beats = 1; }); } else L.forEach((c, x) => { c.beats = q + (x < r ? 1 : 0); }); }
     L.forEach(c => { delete c.at; });
   };
-  const push = (chords, re) => { const b = { chords, rs, re: !!re, times: 2, end: endNow ? [endNow] : null }; if (sec) { b.sec = sec; sec = null; } Object.assign(b, mk); mk = {}; bars.push(b); rs = false; };
+  /* battuta ricopiata (x, r, vuota) in un punto dove il metro e' un altro */
+  const fitTo = (L, from) => { if (from === cl) return L; if (six || L.length === 1) { L.forEach(c => { c.beats = cl / L.length; }); return L; } let t = 0; const o = []; L.forEach(c => { if (t < cl) { c.beats = Math.min(c.beats, cl - t); t += c.beats; o.push(c); } }); o[o.length - 1].beats += cl - t; return o; };
+  const push = (chords, re) => { const b = { chords, rs, re: !!re, times: 2, L: cl, end: endNow ? [endNow] : null }; if (sec) { b.sec = sec; sec = null; } Object.assign(b, mk); mk = {}; bars.push(b); rs = false; };
   const commit = re => {
-    if (cur.rep && bars.length) push(clone(bars[bars.length - 1]), re);
-    else if (two && !cur.chords.length && cur.n && bars.length > 1) { push(clone(bars[bars.length - 2]), re); two--; }
+    const bpb = six ? 6 : cl, cp = k => { const b = bars[bars.length - k]; return fitTo(clone(b), b.L); };
+    if (cur.rep && bars.length) push(cp(1), re);
+    else if (two && !cur.chords.length && cur.n && bars.length > 1) { push(cp(2), re); two--; }
     else if (cur.chords.length) { beats(cur); push(cur.chords, re); two = 0; }
-    else if (cur.n >= bpb && bars.length) push(clone(bars[bars.length - 1]), re);           /* battuta vuota: continua l'accordo di prima */
+    else if (cur.n >= bpb && bars.length) push(cp(1), re);           /* battuta vuota: continua l'accordo di prima */
     else { if (re && bars.length) bars[bars.length - 1].re = true; if (bars.length && !cur.n) { if (mk.coda || mk.fine) { Object.assign(bars[bars.length - 1], mk.fine ? { fine: true } : {}); delete mk.fine; } } }
-    cur = { chords: [], n: 0, rep: false };
+    cur = { chords: [], n: 0, rep: false }; if (pend) { cl = pend; pend = null; }
   };
   const add = (c, b) => {                                                                 /* b = nota dopo la barra */
     c.at = cur.n; const bs = b ? (irPc(b) - c.pc + 12) % 12 : 0; if (bs) { c.bs = bs; c.bass = b; }
@@ -4509,6 +4581,7 @@ function irealBars(text) {
   };
   while (i < s.length) {
     const ch = s[i];
+    if (ch === 'T' && /^T\d\d/.test(s.slice(i, i + 3))) { const l = LEN ? LEN(s[i + 1] + '/' + s[i + 2]) : 0; if (l) { if (cur.chords.length || cur.rep) pend = l; else cl = l; } i += 3; continue; }
     if (ch === '<') {
       const e = s.indexOf('>', i), t = s.slice(i + 1, e < 0 ? s.length : e).replace(/^\*\d\d/, '').trim();
       if (/^fine$/i.test(t)) mk.fine = true;
@@ -4541,12 +4614,20 @@ function irealBars(text) {
   commit(false);
   ['fine', 'jump'].forEach(k => { const a = bars.findIndex(b => b[k]); if (a < 0) return; let z = a; while (z < bars.length - 1 && !bars[z].close && z < a + 4) z++; if (z !== a && (bars[z].close || z === bars.length - 1) && !(k === 'jump' && bars.slice(a + 1, z + 1).some(b => b.coda))) { delete bars[a][k]; bars[z][k] = true; } });
   if (jump.type && !bars.some(b => b.jump) && bars.length) bars[bars.length - 1].jump = true;
-  return { bars, meter, other, twelve, mix, jump: jump.type ? jump : null };
+  return { bars, meter, other, twelve, mix, varies: !!LEN && bars.some(b => b.L !== gb), jump: jump.type ? jump : null };
 }
+/* una battuta piu' lunga della griglia diventa due (o tre); gli accordi che la attraversano continuano nella seconda */
+function irSplit(b, gb) {
+  const P = b.L > gb ? SPLIT[b.L + '/' + gb] : null; if (!P) return [b]; let a = 0;
+  return P.map((l, i) => { const z = a + l, cs = []; let t = 0; b.chords.forEach(c => { const e = t + c.beats, d = Math.min(e, z) - Math.max(t, a); if (d > 0.01) cs.push(Object.assign({}, c, { beats: d })); t = e; }); a = z; return Object.assign({}, b, { chords: cs, L: l, sec: i ? null : b.sec }); });
+}
+/* durate delle battute piu' corte della griglia, per spec.bl */
+function irShort(u, meter) { const B = METERS[meter].bpb, r = {}; u.bars.forEach((b, i) => { if (b.L && b.L < B) r[i] = b.L; }); return Object.keys(r).length ? r : undefined; }
 /* srotola ritornelli e finali, poi l'eventuale ritorno da capo o dal segno. intro = battute d'introduzione all'inizio (si suonano una volta sola) */
 function irealUnfold(song, cap) {
-  let ms = song.bars; const J = song.jump, at = J ? ms.findIndex(b => b.jump) : -1, fin = L => {
+  let ms = song.bars; const gb = METERS[song.meter].bpb, J = song.jump, at = J ? ms.findIndex(b => b.jump) : -1, fin = L => {
     let n = 0; if (L[0] && L[0].sec === 'In') { while (n < L.length && !(n && L[n].sec && L[n].sec !== 'In')) n++; if (n >= L.length) n = 0; }
+    if (song.varies) { const I = L.slice(0, n).reduce((a, b) => a + irSplit(b, gb).length, 0); L = L.flatMap(b => irSplit(b, gb)); n = I; }
     return { bars: L.slice(0, cap), cut: L.length > cap, intro: n < cap ? n : 0 };
   };
   if (at < 0) {                                                                            /* coda senza rimando: e' solo per l'ultimo giro */
@@ -4598,7 +4679,7 @@ function irealSong(x) {
   const P = irealBars(x.m), kn = /^([A-G])([b#]?)(-?)$/.exec(x.k || '');
   /* accordi "5" (senza terza): si prende la terza della tonalita' */
   if (kn) { const K = irPc(kn[1] + kn[2]), mi = kn[3] ? [0, 2, 5, 7] : [2, 4, 9, 11]; P.bars.forEach(b => b.chords.forEach(c => { if (c.q0 === '5') c.q = mi.includes((c.pc - K + 12) % 12) ? 'm' : 'M'; })); }
-  return { title: x.t, composer: x.c, styleName: x.s, tempo: x.b, keyPc: kn ? (IR_LET[kn[1]] + (kn[2] === '#' ? 1 : kn[2] === 'b' ? -1 : 0) + 12) % 12 : null, minor: !!(kn && kn[3]), meter: P.meter, other: P.other, twelve: P.twelve, mix: P.mix, bars: P.bars, jump: P.jump };
+  return { title: x.t, composer: x.c, styleName: x.s, tempo: x.b, keyPc: kn ? (IR_LET[kn[1]] + (kn[2] === '#' ? 1 : kn[2] === 'b' ? -1 : 0) + 12) % 12 : null, minor: !!(kn && kn[3]), meter: P.meter, other: P.other, twelve: P.twelve, mix: P.mix, varies: P.varies, bars: P.bars, jump: P.jump };
 }
 function irealParse(url) { return irealList(url).flatMap(p => p.songs).map(irealSong).filter(s => s.bars.length); }
 /* ---------- analisi di un assolo ----------
@@ -4693,6 +4774,7 @@ function anContour(ns, joined) {
 }
 function analyzeSolo(model) {
   const bpb = model.bpb || 4;
+  const AT = [0]; model.bars.forEach((b, i) => AT.push(AT[i] + (b.len || bpb)));                 /* dove comincia ogni battuta: possono non essere tutte uguali */
   let nSh = 0, nFl = 0; model.bars.forEach(b => b.chords.forEach(c => { if (/[#\u266F]/.test(c.name || '')) nSh++; else if (/[b\u266D]/.test(c.name || '')) nFl++; }));
   const flat = nFl >= nSh;
   const nm = pc => (flat ? NAMES.flat : NAMES.sharp)[((pc % 12) + 12) % 12].replace(/#$/, '\u266F').replace(/(.)b$/, '$1\u266D');
@@ -4701,7 +4783,7 @@ function analyzeSolo(model) {
     const chs = b.chords.slice().sort((x, y) => x.t - y.t);
     b.notes.slice().sort((x, y) => x.t - y.t).forEach(n => {
       let c = null; chs.forEach(h => { if (h.t <= n.t + 0.01) c = h; });
-      if (n.tie) { const nb = n.t + 0.5 >= bpb - 0.01 ? (model.bars[bi + 1] ? model.bars[bi + 1].chords.slice().sort((x, y) => x.t - y.t)[0] : null) : chs.filter(h => h.t <= n.t + 0.51).slice(-1)[0]; if (nb) c = nb; }   /* anticipo legato: vale l'accordo che arriva */
+      if (n.tie) { const nb = n.t + 0.5 >= (b.len || bpb) - 0.01 ? (model.bars[bi + 1] ? model.bars[bi + 1].chords.slice().sort((x, y) => x.t - y.t)[0] : null) : chs.filter(h => h.t <= n.t + 0.51).slice(-1)[0]; if (nb) c = nb; }   /* anticipo legato: vale l'accordo che arriva */
       if (n.k !== undefined) { const h = b.chords.concat((model.bars[bi + 1] || model.bars[0]).chords).find(x => x.ci === n.k); if (h) c = h; }   /* assolo dell'app: vale l'accordo con cui la nota e' stata scritta */
       if (!c) c = lastCh; if (!c && chs.length) c = chs[0];
       all.push({ bar: bi, t: n.t, d: n.d, m: n.midi, ch: c, sp: n.sp });
@@ -4714,7 +4796,7 @@ function analyzeSolo(model) {
   const strong = t => { const r = Math.round(t); return Math.abs(t - r) < 0.02 && (bpb === 4 ? r % 2 === 0 : r === 0); };
   all.forEach((n, i) => {
     const c = n.ch, prev = all[i - 1], next = all[i + 1];
-    const adjP = prev && ((prev.bar * bpb + prev.t + prev.d) >= (n.bar * bpb + n.t) - 0.99), adjN = next && ((next.bar * bpb + next.t) <= (n.bar * bpb + n.t + n.d) + 0.99);
+    const adjP = prev && ((AT[prev.bar] + prev.t + prev.d) >= (AT[n.bar] + n.t) - 0.99), adjN = next && ((AT[next.bar] + next.t) <= (AT[n.bar] + n.t + n.d) + 0.99);
     n.name = n.sp ? spN(n.sp) : nameAt(n.m, c); n.strong = strong(n.t);
     if (!c) { n.k = 'out'; n.lab = ''; return; }
     const fam = AN_FAM[c.q] || 'dom', pcd = ((n.m - c.pc) % 12 + 12) % 12, ct = Q[c.q] ? Q[c.q].bass : [0, 4, 7, 10], sc = AN_SCALE[c.q] || AN_SCALE['7'];
@@ -4744,14 +4826,14 @@ function analyzeSolo(model) {
   const dur = all.map(n => n.d);
   const ratio = f => dur.filter(f).length / N;
   S.eighth = ratio(d => d > 0.4 && d <= 0.6); S.triplet = ratio(d => d > 0.3 && d <= 0.4); S.sixteenth = ratio(d => d <= 0.3); S.long = ratio(d => d >= 0.9); S.other = Math.max(0, 1 - S.eighth - S.triplet - S.sixteenth - S.long);
-  const covered = dur.reduce((a, b) => a + b, 0), totalT = model.bars.length * bpb;
+  const covered = dur.reduce((a, b) => a + b, 0), totalT = AT[model.bars.length];
   S.rest = Math.max(0, 1 - covered / totalT); S.density = N / model.bars.length;
   const lo = Math.min(...all.map(n => n.m)), hi = Math.max(...all.map(n => n.m));
   S.lo = lo; S.hi = hi; S.loName = all.find(n => n.m === lo).name; S.hiName = all.find(n => n.m === hi).name;
   let step = 0, third = 0, leap = 0, big = 0, nI = 0, dirCh = 0, lastDir = 0;
   const seq = []; /* legami melodici contigui */
   for (let i = 1; i < N; i++) {
-    const a = all[i - 1], b = all[i], gap = (b.bar * bpb + b.t) - (a.bar * bpb + a.t + a.d);
+    const a = all[i - 1], b = all[i], gap = (AT[b.bar] + b.t) - (AT[a.bar] + a.t + a.d);
     if (gap > 0.99) { lastDir = 0; continue; }
     const iv = b.m - a.m, ai = Math.abs(iv); nI++;
     if (ai <= 2) step++; else if (ai <= 4) third++; else leap++;
@@ -4766,10 +4848,10 @@ function analyzeSolo(model) {
   S.pass = cnt('pass'); S.nbr = cnt('nbr');
   /* frasi: separate da pause di almeno un quarto */
   const ph = []; let cur = [all[0]];
-  for (let i = 1; i < N; i++) { const a = all[i - 1], b = all[i]; if ((b.bar * bpb + b.t) - (a.bar * bpb + a.t + a.d) > 0.99) { ph.push(cur); cur = []; } cur.push(b); }
+  for (let i = 1; i < N; i++) { const a = all[i - 1], b = all[i]; if ((AT[b.bar] + b.t) - (AT[a.bar] + a.t + a.d) > 0.99) { ph.push(cur); cur = []; } cur.push(b); }
   ph.push(cur);
   S.phrases = ph.length;
-  S.phLen = ph.reduce((a, p) => a + (p[p.length - 1].bar * bpb + p[p.length - 1].t + p[p.length - 1].d - (p[0].bar * bpb + p[0].t)), 0) / ph.length / bpb;
+  S.phLen = ph.reduce((a, p) => a + (AT[p[p.length - 1].bar] + p[p.length - 1].t + p[p.length - 1].d - (AT[p[0].bar] + p[0].t)), 0) / ph.length / bpb;
   S.phOff = ph.filter(p => Math.abs(p[0].t - Math.round(p[0].t)) > 0.02).length / ph.length;
   S.phEndCT = ph.filter(p => p[p.length - 1].k === 'ct').length / ph.length;
   /* figure ricorrenti */
@@ -4780,13 +4862,13 @@ function analyzeSolo(model) {
   }
   for (let i = 0; i < N;) {
     let j = i; const d0 = i + 1 < N ? Math.sign(all[i + 1].m - all[i].m) : 0;
-    while (j + 1 < N && all[j].k === 'ct' && all[j + 1].k === 'ct' && Math.sign(all[j + 1].m - all[j].m) === d0 && [3, 4].includes(Math.abs(all[j + 1].m - all[j].m)) && (all[j + 1].bar * bpb + all[j + 1].t) - (all[j].bar * bpb + all[j].t + all[j].d) < 0.99) j++;
+    while (j + 1 < N && all[j].k === 'ct' && all[j + 1].k === 'ct' && Math.sign(all[j + 1].m - all[j].m) === d0 && [3, 4].includes(Math.abs(all[j + 1].m - all[j].m)) && (AT[all[j + 1].bar] + all[j + 1].t) - (AT[all[j].bar] + all[j].t + all[j].d) < 0.99) j++;
     if (j - i >= 2) arp++;
     i = Math.max(j, i + 1);
   }
   for (let i = 0; i < N;) {
     let j = i; const d0 = i + 1 < N ? Math.sign(all[i + 1].m - all[i].m) : 0;
-    while (j + 1 < N && d0 && Math.sign(all[j + 1].m - all[j].m) === d0 && Math.abs(all[j + 1].m - all[j].m) <= 2 && (all[j + 1].bar * bpb + all[j + 1].t) - (all[j].bar * bpb + all[j].t + all[j].d) < 0.99) j++;
+    while (j + 1 < N && d0 && Math.sign(all[j + 1].m - all[j].m) === d0 && Math.abs(all[j + 1].m - all[j].m) <= 2 && (AT[all[j + 1].bar] + all[j + 1].t) - (AT[all[j].bar] + all[j].t + all[j].d) < 0.99) j++;
     if (j - i >= 3) run++;
     i = Math.max(j, i + 1);
   }
@@ -4813,7 +4895,7 @@ function analyzeSolo(model) {
   const famOf = c => AN_FAM[c.q] || 'dom';
   const ORD = ['1', '\u266F1', '\u266D9', '9', '\u266D3', '\u266F9', '3', '11', '\u266D5', '\u266F11', '5', '\u266F5', '\u266D13', '6', '13', '\u266D7', '7'];
   const uniq = a => [...new Set(a)].sort((x, y) => ORD.indexOf(x) - ORD.indexOf(y));
-  const gap = (a, b) => (b.bar * bpb + b.t) - (a.bar * bpb + a.t + a.d);
+  const gap = (a, b) => (AT[b.bar] + b.t) - (AT[a.bar] + a.t + a.d);
   const chId = new Map(); const segs = [];
   all.forEach((n, i) => {
     if (!n.ch) return;
@@ -5094,7 +5176,7 @@ function applyOp(spec, bi, ci, op) {
     const mkc = x => ({ deg: (d + x[0]) % 12, q: x[1], tags: [tag] });
     spec.bars[bi] = [c, mkc(t[0])];
     spec.bars[bi + 1] = [mkc(t[1]), mkc(t[2])];
-    setBarDurations(spec.bars[bi + 1], M, false, Math.random);
+    setBarDurations(spec.bars[bi + 1], M, false, Math.random, barLen(spec, bi + 1));
   } else if (op.t === 'deg') {
     c.deg = op.deg; c.q = op.q; delete c.bs; c.tags = [op.tag || TAG_MANUAL];
   } else if (op.t === 'bsoff') {
@@ -5114,7 +5196,7 @@ function applyOp(spec, bi, ci, op) {
   } else if (op.t === 'ant') {
     c.ant = !c.ant;
   }
-  setBarDurations(spec.bars[bi], M, false, Math.random);
+  setBarDurations(spec.bars[bi], M, false, Math.random, barLen(spec, bi));
 }
 /* Modifica libera: fondamentale (in semitoni dalla tonica) e qualit\u00E0 */
 function manualOp(deg, q) { return { t: 'deg', deg, q }; }
@@ -5136,7 +5218,7 @@ function encodeSpec(spec) {
   const o = {
     k: spec.keyPc, ok: spec.ok == null ? undefined : spec.ok, m: spec.mode === 'minor' ? 1 : 0, mt: spec.meter,
     b: spec.bars.map(b => b.map(c => { const a = [c.deg, c.q, c.beats]; if (c.ant || c.ped || c.vc || (c.tags && c.tags.length)) a.push(c.ant ? 1 : 0, c.tags || [], c.ped ? 1 : 0); if ((c.vc || c.bs) && a.length < 6) a.push(0, [], 0); if (c.vc || c.bs) a.push(c.vc || 0); if (c.bs) a.push(c.bs); return a; })),
-    s: (spec.sections || []).map(x => [x.label, x.start, x.len]), fn: spec.formName, sg: spec.song, fi: spec.form, st: spec.style, l: spec.level,
+    bl: hasShort(spec) ? Object.keys(spec.bl).map(i => [+i, spec.bl[i]]) : undefined, s: (spec.sections || []).map(x => [x.label, x.start, x.len]), fn: spec.formName, sg: spec.song, fi: spec.form, st: spec.style, l: spec.level,
     x: spec.vox, h: spec.hr, sd: spec.seed, bv: spec.bv === 2 ? 2 : undefined, so: spec.solo ? [spec.solo.b, spec.solo.s, (spec.solo.p || []).map(x => [x.b0, x.b1, x.k, x.c || 0]), spec.solo.d == null ? 50 : spec.solo.d, spec.solo.a == null ? 50 : spec.solo.a, spec.solo.n || 1].concat(spec.solo.m ? [spec.solo.m] : []).concat(spec.solo.r ? [spec.solo.k || {}, [spec.solo.r.N].concat(...spec.solo.r.n)] : spec.solo.m >= 8 && spec.solo.k && Object.keys(spec.solo.k).length ? [spec.solo.k] : []) : undefined, lk: (spec.locks || []).map((v, i) => v ? i : -1).filter(i => i >= 0)
   };
   return 'CH1.' + toB64(JSON.stringify(o));
@@ -5159,7 +5241,7 @@ function decodeSpec(str) {
     const o = JSON.parse(fromB64(str.slice(4)));
     if (!isInt(o.k, 0, 11) || !METERS[o.mt] || !Array.isArray(o.b) || o.b.length < 1 || o.b.length > 128) return null;
     const mode = o.m === 1 ? 'minor' : 'major', M = METERS[o.mt];
-    const bars = [];
+    const bars = [], bl = {}; (Array.isArray(o.bl) ? o.bl : []).slice(0, 128).forEach(x => { if (Array.isArray(x) && isInt(x[0], 0, o.b.length - 1) && typeof x[1] === 'number' && x[1] >= 1 && x[1] < M.bpb && Number.isInteger(x[1] * 2)) bl[x[0]] = x[1]; });
     for (const b of o.b) {
       if (!Array.isArray(b) || b.length < 1 || b.length > 4) return null;
       const bar = [];
@@ -5168,13 +5250,13 @@ function decodeSpec(str) {
         const tags = Array.isArray(c[4]) ? c[4].slice(0, 4).map(t => cleanStr(t, 100)) : [];
         bar.push({ deg: c[0], q: c[1], beats: c[2], tags, ant: c[3] === 1, ped: c[5] === 1, vc: VC_IDS.includes(c[6]) ? c[6] : undefined }); if (isInt(c[7], 1, 11)) bar[bar.length - 1].bs = c[7];
       }
-      if (Math.abs(bar.reduce((s, c) => s + c.beats, 0) - M.bpb) > 0.01) setBarDurations(bar, M, false, Math.random);
+      const L = bl[bars.length]; if (Math.abs(bar.reduce((s, c) => s + c.beats, 0) - (L || M.bpb)) > 0.01) setBarDurations(bar, M, false, Math.random, L);
       bars.push(bar);
     }
     const sections = (Array.isArray(o.s) ? o.s : []).slice(0, 40).filter(x => Array.isArray(x) && isInt(x[1], 0, 127) && isInt(x[2], 1, 128))
       .map(x => ({ label: cleanStr(x[0], 3), start: x[1], len: x[2] }));
     return {
-      v: 1, keyPc: o.k, ok: isInt(o.ok, 0, 11) ? o.ok : undefined, mode, meter: o.mt, bars, sections, formName: cleanStr(o.fn, 80) || 'Libera', song: Array.isArray(o.sg) ? [cleanStr(o.sg[0], 60), cleanStr(o.sg[1], 30), cleanStr(o.sg[2], 5)] : undefined,
+      v: 1, keyPc: o.k, ok: isInt(o.ok, 0, 11) ? o.ok : undefined, mode, meter: o.mt, bars, bl: Object.keys(bl).length ? bl : undefined, sections, formName: cleanStr(o.fn, 80) || 'Libera', song: Array.isArray(o.sg) ? [cleanStr(o.sg[0], 60), cleanStr(o.sg[1], 30), cleanStr(o.sg[2], 5)] : undefined,
       form: FORMS[o.fi] ? o.fi : 'free', style: STYLES[o.st] ? o.st : 'standard', level: isInt(o.l, 0, 2) ? o.l : 1,
       vox: VOX[o.x] ? o.x : 'rootless', hr: ['normal', 'varied', 'slow', 'fast'].includes(o.h) ? o.h : 'normal',
       seed: isInt(o.sd, 0, 2147483647) ? o.sd : 1, bv: o.bv === 2 ? 2 : undefined,
@@ -5682,12 +5764,12 @@ function render() {
     const sec = sectionAt(prog, b);
     const locked = !!(spec.locks && spec.locks[b]);
     html += '<article class="measure' + (chs.length === 2 ? ' two' : chs.length >= 3 ? ' three' : '') + (b % 4 === 3 ? ' e4' : '') + (b % 2 === 1 ? ' e2' : '') + '" data-bar="' + b + '">';
-    html += '<div class="m-head"><span class="m-no">Battuta ' + (b + 1) + '</span>';
+    html += '<div class="m-head"><span class="m-no">Battuta ' + (b + 1) + '</span>' + (sigMarks(spec)[b] ? '<u class="sgm">' + sigMarks(spec)[b] + '</u>' : '');
     if (sec) html += '<button class="sec" type="button" data-sec="' + b + '" title="Ripeti solo la sezione ' + esc(sec.label) + '" aria-label="Sezione ' + esc(sec.label) + ': ripeti solo questa">' + esc(sec.label) + '</button>';
     html += '<button class="lock" type="button" data-lock="' + b + '" aria-pressed="' + locked + '" aria-label="Blocca la battuta ' + (b + 1) + '" title="Blocca: resta uguale quando rigeneri">' + LOCK_SVG + '</button></div>';
     html += '<div class="chords" style="--n:' + chs.length + '">' + chs.map(c =>
       '<button class="chord" type="button" data-i="' + prog.chords.indexOf(c) + '" aria-label="Accordo ' + esc(chordLabel(c)) + ': scegli per modificarlo"><div class="sym">' + symHTML(c) + (c.ant ? '<span class="ant" title="Anticipato di un ottavo">ant.</span>' : '') + '</div><div class="rn">' + esc(nice(c.roman)) + '</div></button>').join('') + '</div>';
-    html += staffSVG(chs, prog.bpb, planFor(prog, state.bpm));
+    html += staffSVG(chs, lenAt(prog, b), planFor(prog, state.bpm));
     html += '<div class="detail" style="--n:' + chs.length + '">' + chs.map(c =>
       '<dl><dt>Scala</dt><dd>' + esc(c.scale) + '</dd><dt>Note guida</dt><dd>' + esc(c.guide.join(' · ')) + '</dd></dl>').join('') + '</div>';
     html += '<ul class="tech">' + tags.map(t => '<li>' + esc(t) + '</li>').join('') + '</ul>';
@@ -5717,7 +5799,7 @@ function cgDraw(prog) {
   let col = 0, h = '';
   for (let b = 0; b < prog.nbars; b++) {
     const chs = prog.chords.filter(c => c.bar === b), sec = sectionAt(prog, b), br = sec && col % 4 !== 0; if (br) col = 0;
-    h += '<button type="button" class="cgb' + (col % 4 === 0 ? ' l1' : '') + (br ? ' br' : '') + (sec ? ' sc' : '') + (chs.length === 2 ? ' c2' : chs.length > 2 ? ' c3' : '') + '" data-b="' + b + '"><span class="cgn">' + (sec ? '<b>' + esc(sec.label) + '</b>' : '') + (b + 1) + '</span>' +
+    h += '<button type="button" class="cgb' + (col % 4 === 0 ? ' l1' : '') + (br ? ' br' : '') + (sec ? ' sc' : '') + (chs.length === 2 ? ' c2' : chs.length > 2 ? ' c3' : '') + '" data-b="' + b + '"><span class="cgn">' + (sec ? '<b>' + esc(sec.label) + '</b>' : '') + (b + 1) + (sigMarks(prog.spec)[b] ? ' <u class="sgm">' + sigMarks(prog.spec)[b] + '</u>' : '') + '</span>' +
       chs.map(c => '<span class="cgc" data-i="' + prog.chords.indexOf(c) + '"><span class="sym">' + symHTML(c) + '</span></span>').join('') + '</button>';
     col++;
   }
@@ -6613,7 +6695,8 @@ function liveTempo(bpm) {
 let tempoT = 0;
 function tempoFlush() { clearTimeout(tempoT); tempoT = 0; return state.playing ? liveTempo(state.bpm) : true; }
 /* il finale si prepara all'ultimo momento, poco prima che la battuta finale rallenti: fino a li' si puo' ancora cambiare idea */
-const endBar = s => state.audio.bpb * s.spb;
+const spanR = (a, b) => atReal(state.audio, b) - atReal(state.audio, a);                 /* movimenti veri tra due battute: nei brani che cambiano metro non sono tutte uguali */
+const endBar = s => spanR(s.to - 1, s.to) * s.spb;
 const endMin = s => endBar(s) + 0.8;                               /* chi chiede il finale piu' tardi di cosi' lo avra' al giro dopo */
 function pump() {
   const s = session; if (!s || !s.q) return;
@@ -6632,7 +6715,7 @@ function pump() {
 }
 /* ultimo giro = s.last (indice): alla fine l'ultima battuta rallenta un po' e si chiude con l'accordo di tonica tenuto */
 function schedEnd(s) {
-  const bar = state.audio.bpb * s.spb, tEnd = s.t0 + (s.last + 1) * s.total, w0 = tEnd - bar, bpm = 60 / s.spb, cls = s.cls[s.last] || bpm, kEnd = autoKey(s, s.last), R = ritard(state.audio, cls), E = endHits(kEnd === state.spec.keyPc ? state.audio : finalize(inKey(kEnd)), bpm, cls);
+  const bar = endBar(s), tEnd = s.t0 + (s.last + 1) * s.total, w0 = tEnd - bar, bpm = 60 / s.spb, cls = s.cls[s.last] || bpm, kEnd = autoKey(s, s.last), R = ritard(state.audio, cls, bar / s.spb), E = endHits(kEnd === state.spec.keyPc ? state.audio : finalize(inKey(kEnd)), bpm, cls);
   s.q = s.q.filter(x => x.w < tEnd - 0.05).map(x => { if (x.w <= w0 + 0.01) return x; const d = R((x.w - w0) / bar) * s.spb, f = x.f; return { w: x.w + d, f: late => f(late + d) }; });
   const T = tEnd + R(1) * s.spb, put = (e, f) => s.q.push({ w: T + e.t * s.spb, f });
   E.piano.forEach(e => put(e, late => e.notes.forEach(n => pianoNote(s.ctx, s.kbus, T + e.t * s.spb + late, e.d * s.spb, n, e.v))));
@@ -6657,11 +6740,11 @@ function loopRange() { const [a, b] = range(); return !state.prog || (a === 0 &&
    hold = com'era la sessione fino a quel momento, per continuare ad accendere la battuta giusta */
 function liveRange() {
   const s = session; if (!s || s.recN || !s.q || s.endAt || !SU_on() || s.ctx.currentTime < s.t0) return false; if (s.hold && s.ctx.currentTime < s.hold.until) return false;
-  const [a, b] = range(), lp = loopRange(), nI = lp ? 0 : extraLen(state.spec, 'Int'), from = lp ? a : nI < b ? nI : 0, bar = state.audio.bpb * s.spb, k = Math.ceil((s.ctx.currentTime + 0.1 - s.t0) / bar), B = s.t0 + k * bar;
-  const nxt = s.from + (k - 1) % (s.to - s.from) + 1, go = nxt >= from && nxt < b ? nxt : from, pc = autoKey(s, autoCur(s));
+  const [a, b] = range(), lp = loopRange(), nI = lp ? 0 : extraLen(state.spec, 'Int'), from = lp ? a : nI < b ? nI : 0, el = s.ctx.currentTime + 0.1 - s.t0, y = (el % s.total) / s.spb; let j = s.from + 1, P = Math.floor(el / s.total); while (j < s.to && spanR(s.from, j) < y - 1e-9) j++;
+  const B = s.t0 + P * s.total + spanR(s.from, j) * s.spb, nxt = j, go = nxt >= from && nxt < b ? nxt : from, pc = autoKey(s, autoCur(s));
   s.live.forEach(x => { if (x.w >= B - 0.03) x.n.forEach(n => { try { n.stop(0); } catch (e) { /* gia' finita */ } }); }); s.live = s.live.filter(x => x.w < B - 0.03); s.q = s.q.filter(x => x.w < B - 0.03); ['vkb', 'vbs', 'vis'].forEach(q => { s[q] = s[q].filter(x => x.w < B - 0.03); });
-  s.hold = { t0: s.t0, total: s.total, from: s.from, to: s.to, until: B, n: Math.floor((k - 1) / (s.to - s.from)) };
-  Object.assign(s, { from, to: b, total: (b - from) * bar, t0: B - (go - from) * bar, introD: 0, skip: B - 0.02, path: {}, vars: {}, vf: {}, cls: {}, loop: !!lp, asked: false, p0: 0, last: !lp && SU.giri ? SU.giri - 1 : null, kb: pc, ka: 0, tp: 0 });
+  s.hold = { t0: s.t0, total: s.total, from: s.from, to: s.to, until: B, n: P };
+  Object.assign(s, { from, to: b, total: spanR(from, b) * s.spb, t0: B - spanR(from, go) * s.spb, introD: 0, skip: B - 0.02, path: {}, vars: {}, vf: {}, cls: {}, loop: !!lp, asked: false, p0: 0, last: !lp && SU.giri ? SU.giri - 1 : null, kb: pc, ka: 0, tp: 0 });
   schedulePass(s, 0); s.scheduled = 1; pump(); return true;
 }
 function pathCut(s) { Object.keys(s.path).forEach(k => { if (+k >= s.scheduled) delete s.path[k]; }); }
@@ -6707,10 +6790,11 @@ function schedulePass(s, passIndex) {
   const expr = !$('o-expr') || $('o-expr').checked, bpmN = 60 / spb, cho = so0 ? passIndex % (so0.N || 1) : 0;
   ev = warpBase(ev, state.audio, bpmN);
   if (so0 && $('o-solo').checked && (!$('o-follow') || $('o-follow').checked)) ev = followSolo(ev, so0, state.audio, s.from, s.to, cho, bpmN, true);
+  ev = evReal(state.audio, ev, s.from, s.to);
   if (!nobase) { const see = (L, e, m) => { const w = t0 + e.t * spb; if (!s.skip || w >= s.skip) L.push({ w, d: e.d * spb, m }); }; ev.piano.forEach(e => see(s.vkb, e, e.notes)); ev.bass.forEach(e => see(s.vbs, e, [e.note])); [s.vkb, s.vbs].forEach(L => L.sort((a, b) => a.w - b.w)); }   /* per la tastiera: che cosa suona e quando */
   if (!nobase) ev.piano.forEach(e => put(t0 + e.t * spb, late => e.notes.forEach(n => pianoNote(s.ctx, s.kbus || s.pbus, t0 + e.t * spb + late, e.d * spb, n, e.v))));
   if (!nobase) ev.bass.forEach(e => put(t0 + e.t * spb, late => bassNote(s.ctx, e.up && s.bbus ? upBus(s, 'bbus') : s.bbus || s.master, t0 + e.t * spb + late, e.d * spb, e.note, e.v)));
-  { const so = $('o-solo').checked || nobase ? so0 : null; if (so && recPlayable(so, s.spb)) { const o = (s.from + cho * so.nbOne) * state.audio.bpb * spb; const w0 = Math.max(t0, s.skip || 0), sk = w0 - t0; if (sk < s.total) put(w0, late => recPlay(s, w0 + late, o + sk + late, s.total - sk - late)); const e0 = (s.from + cho * so.nbOne) * so.E, e1 = (s.to + cho * so.nbOne) * so.E; so.notes.forEach(n => { const w = t0 + (n.e - e0) / 2 * spb; if (n.e >= e0 && n.e < e1 && (!s.skip || w >= s.skip)) s.vis.push({ w, d: n.len / 2 * spb, m: n.midi }); }); } else if (so) { const a = s.from + cho * (so.nbOne || 0), b = s.to + cho * (so.nbOne || 0); const pe = (expr ? soloPerf(so, state.audio, a, b, bpmN, { human: true }) : soloEvents(so, state.audio, a, b, bpmN)), kd = $('stone') ? $('stone').value : 'sax'; pe.forEach(e => { const w = t0 + e.t * spb; if (!s.skip || w >= s.skip) s.vis.push({ w, d: e.d * spb, m: e.note }); }); if (expr && (kd === 'sax' || SAX_BANKS[kd] || kd === 'flute')) breaths(pe.map(e => ({ w: t0 + e.t * spb, d: e.d * spb, note: e.note, v: e.v, a: e.a }))).map(L => (s.skip ? L.filter(x => x.w >= s.skip) : L)).filter(L => L.length).forEach(L => put(L[0].w, late => breath(s.ctx, s.sbus || s.pbus, late ? L.map(x => Object.assign({}, x, { w: x.w + late })) : L, kd))); else pe.forEach(e => put(t0 + e.t * spb, late => leadNote(s.ctx, s.sbus || s.pbus, t0 + e.t * spb + late, e.d * spb, e.note, e.v, e.a))); } }
+  { const so = $('o-solo').checked || nobase ? so0 : null; if (so && recPlayable(so, s.spb)) { const o = atReal(state.audio, s.from + cho * so.nbOne) * spb; const w0 = Math.max(t0, s.skip || 0), sk = w0 - t0; if (sk < s.total) put(w0, late => recPlay(s, w0 + late, o + sk + late, s.total - sk - late)); const e0 = (s.from + cho * so.nbOne) * so.E, e1 = (s.to + cho * so.nbOne) * so.E; toReal(state.audio, so.notes.filter(n => n.e >= e0 && n.e < e1).map(n => ({ t: (n.e - e0) / 2, d: n.len / 2, m: n.midi })), e0 / so.E, e1 / so.E).forEach(n => { const w = t0 + n.t * spb; if (!s.skip || w >= s.skip) s.vis.push({ w, d: n.d * spb, m: n.m }); }); } else if (so) { const a = s.from + cho * (so.nbOne || 0), b = s.to + cho * (so.nbOne || 0); const pe = toReal(state.audio, expr ? soloPerf(so, state.audio, a, b, bpmN, { human: true }) : soloEvents(so, state.audio, a, b, bpmN), a, b), kd = $('stone') ? $('stone').value : 'sax'; pe.forEach(e => { const w = t0 + e.t * spb; if (!s.skip || w >= s.skip) s.vis.push({ w, d: e.d * spb, m: e.note }); }); if (expr && (kd === 'sax' || SAX_BANKS[kd] || kd === 'flute')) breaths(pe.map(e => ({ w: t0 + e.t * spb, d: e.d * spb, note: e.note, v: e.v, a: e.a }))).map(L => (s.skip ? L.filter(x => x.w >= s.skip) : L)).filter(L => L.length).forEach(L => put(L[0].w, late => breath(s.ctx, s.sbus || s.pbus, late ? L.map(x => Object.assign({}, x, { w: x.w + late })) : L, kd))); else pe.forEach(e => put(t0 + e.t * spb, late => leadNote(s.ctx, s.sbus || s.pbus, t0 + e.t * spb + late, e.d * spb, e.note, e.v, e.a))); } }
   if (!nobase) { try { ev.drums.forEach(e => put(t0 + e.t * spb, late => drumHit(s.ctx, e.up && s.dbus ? upBus(s, 'dbus') : s.dbus || s.master, t0 + e.t * spb + late, e.note, e.v, e.d ? e.d * spb : 0))); } catch (err) { setStatus('Batteria non disponibile su questo dispositivo.'); } }
   if (s.q) s.q.sort((a, b) => a.w - b.w);
 }
@@ -6739,12 +6823,12 @@ function startPlayback() {
   const bpm = state.bpm, M = state.audio.meter, recN = state.recMode || 0, [from0, to] = recN ? [0, state.audio.nbars] : range(), nInt = !recN && SU_on() && from0 === 0 && to === state.audio.nbars ? extraLen(state.spec, 'Int') : 0, intro = nInt > 0 && nInt < to, from = intro ? nInt : from0, sk0 = !recN && state.seekBar ? state.seekBar : 0, inFrom = intro && sk0 < from ? sk0 : -1;   /* l'introduzione si suona solo la prima volta */
   try { ['ride', 'hat', 'crash'].forEach(k => cymBuf(ctx, k)); } catch (err) { /* la batteria userà meno suoni */ }
   const spb = 60 / bpm, start = ctx.currentTime + 0.15;
-  const seekN = Math.max(0, sk0 - (intro ? from : 0)), introD = inFrom >= 0 ? (from - inFrom) * M.bpb * spb : 0, seekS = seekN * M.bpb * spb, sing = typeof soloCurrent === 'function' && $('o-solo').checked && soloCurrent() ? soloCurrent().N || 1 : 1, pass0 = seekN ? Math.floor(seekN / (to - from)) : 0;
+  const seekN = Math.max(0, sk0 - (intro ? from : 0)), introD = inFrom >= 0 ? spanR(inFrom, from) * spb : 0, totS = spanR(from, to) * spb, seekS = seekN ? Math.floor(seekN / (to - from)) * totS + spanR(from, from + seekN % (to - from)) * spb : 0, sing = typeof soloCurrent === 'function' && $('o-solo').checked && soloCurrent() ? soloCurrent().N || 1 : 1, pass0 = seekN ? Math.floor(seekN / (to - from)) : 0;
   const clicks = sk0 || state.noCount ? 0 : recN || $('o-count').checked ? Math.round(M.bpb / M.step) : 0;
   const pre = clicks * M.step * spb;
   for (let k = 0; k < clicks; k++) drumHit(ctx, master, start + k * M.step * spb, 37, k === 0 ? 118 : 90);
   trackSources(ctx); delete state.audio._cls;
-  session = { cls: {}, vars: {}, path: {}, live: [], recN, vis: [], vkb: [], vbs: [], q: [], ctx, master, hpm, hpm2, comp, pbus, sbus, kbus, kwet, kwetS, bbus, dbus, bpm, spb, from, to, clicks, pre, step: M.step, total: (to - from) * M.bpb * spb, t0: start + pre + introD - seekS, introD, inFrom, start, skip: seekN ? start - 0.02 : 0, passes: recN || sing, scheduled: pass0 + 1, raf: 0 };
+  session = { cls: {}, vars: {}, path: {}, live: [], recN, vis: [], vkb: [], vbs: [], q: [], ctx, master, hpm, hpm2, comp, pbus, sbus, kbus, kwet, kwetS, bbus, dbus, bpm, spb, from, to, clicks, pre, step: M.step, total: totS, t0: start + pre + introD - seekS, introD, inFrom, start, skip: seekN ? start - 0.02 : 0, passes: recN || sing, scheduled: pass0 + 1, raf: 0 };
   if (!recN) { session.loop = SU_on() && !!loopRange(); const n = SU_on() && !session.loop ? SU.giri : 0; session.p0 = pass0; Object.assign(session, autoInit()); session.tp = pass0; if (n) session.last = pass0 + n - 1; else if (!$('o-loop').checked) session.last = Math.max(sing, pass0 + 1) - 1; }
   bgClock(session);
   try { if (introD) schedulePass(Object.assign(Object.create(session), { from: inFrom, to: from, t0: session.t0 - introD, total: introD }), 0); schedulePass(session, pass0); pump(); } catch (err) { setStatus('Errore audio: ' + (err && err.message ? err.message : err)); }
@@ -6772,20 +6856,20 @@ function tick() {
   if (!s) return;
   pump();
   if (s.hold) {                                                                          /* loop appena cambiato: finisce la battuta di prima */
-    const H = s.hold, x = s.ctx.currentTime - Math.min(0.4, s.ctx.outputLatency || 0); if (x < H.until) { highlight(((x - H.t0) / s.spb) % ((H.to - H.from) * state.audio.bpb), H.from, 0); s.raf = requestAnimationFrame(tick); return; } s.hold = null;
+    const H = s.hold, x = s.ctx.currentTime - Math.min(0.4, s.ctx.outputLatency || 0); if (x < H.until) { highlight(toGrid(state.audio, H.from, ((x - H.t0) % H.total) / s.spb), H.from, 0); s.raf = requestAnimationFrame(tick); return; } s.hold = null;
   }
   const elapsed = s.ctx.currentTime - s.t0 - Math.min(0.4, s.ctx.outputLatency || 0);                 /* cio' che si sente adesso */
   const cnt = $('count');
   if (elapsed < 0) {
     const el = elapsed + s.introD;
-    if (s.introD && el >= 0) { cnt.hidden = true; highlight(el / s.spb, s.inFrom, 0); }
+    if (s.introD && el >= 0) { cnt.hidden = true; highlight(toGrid(state.audio, s.inFrom, el / s.spb), s.inFrom, 0); }
     else { if (s.clicks) { const n = Math.min(s.clicks, Math.floor((el + s.pre) / (s.step * s.spb)) + 1); cnt.textContent = String(Math.max(1, n)); cnt.hidden = false; } highlight(-1, 0); }
     progress(-1);
   } else {
     cnt.hidden = true;
     const el1 = s.last != null ? Math.min(elapsed, (s.last + 1) * s.total - 0.01) : elapsed;                /* sull'accordo finale resta accesa l'ultima battuta */
-    highlight((el1 / s.spb) % ((s.to - s.from) * state.audio.bpb), s.from, Math.floor(el1 / s.total));
-    progress(el1 / s.total);
+    const ps = Math.floor(el1 / s.total), gr = toGrid(state.audio, s.from, (el1 - ps * s.total) / s.spb); highlight(gr, s.from, ps);
+    progress(state.audio.at ? ps + Math.min(0.9999, gr / ((s.to - s.from) * state.audio.bpb)) : el1 / s.total);
     if (s.last != null ? s.endAt && s.ctx.currentTime >= s.endAt : s.recN ? elapsed >= s.total * s.recN + 0.35 : !$('o-loop').checked && elapsed >= s.total * Math.max(s.passes, 1)) {
       stopPlayback();
       return;
@@ -7197,7 +7281,7 @@ function soloRest(dur, x) {
 }
 let soloCurC = 0;
 /* per il disegno: una nota che passa la stanghetta (o la met\u00E0 della battuta in 4/4, se parte in levare) si scrive in due figure legate */
-function tiePieces(notes, E, four) {
+function tiePieces(notes, E, four, bl) {                                             /* bl(k) = crome della battuta k, se non sono tutte uguali */
   const out = [];
   notes.forEach(n => {
     if (n.len < 1) { out.push(n); return; }
@@ -7209,7 +7293,8 @@ function tiePieces(notes, E, four) {
       if (left <= 0.01) return;
     }
     while (left > 0) {
-      let room = E - e % E; if (four && e % 4 === 3) room = 1;
+      const k = Math.floor(e / E), z = bl ? k * E + bl(k) : (k + 1) * E; if (e >= z - 0.01) { left -= (k + 1) * E - e; e = (k + 1) * E; continue; }
+      let room = z - e; if (four && e % 4 === 3) room = 1;
       let len = Math.min(left, room); if (len === 5 || len === 7) len--;
       out.push(Object.assign({}, n, { e, len, tri: n.e === e ? n.tri : 0, tieIn: !first, tieOut: left > len }));
       e += len; left -= len; first = false;
@@ -7221,7 +7306,8 @@ function tiePieces(notes, E, four) {
 const SOLO_ZOOM = 1.24, soloPhone = () => !window.matchMedia('(min-width: 700px)').matches;
 function soloRowSVG(solo, prog, b0, b1, showDeg) {
   let DX = 17; const E = solo.E, PADL = 12, CL = 34, ACW = 9;
-  const pcsN = tiePieces(solo.notes, E, prog.meter.id === '4/4');
+  const bl = prog.at ? k => lenAt(prog, k) * 2 : null, EL = k => (bl ? bl(k) : E), SG = state.prog ? sigMarks(state.prog.spec) : {}, SW = k => (SG[k] ? 15 : 0);
+  const pcsN = tiePieces(solo.notes, E, prog.meter.id === '4/4', bl);
   let tieA = null;
   /* prima passata: dove servono alterazioni, per far spazio alle note */
   const accAt = [], bxs = [], bws = [], wideAt = [], MING = 14;   /* wideAt: spazio in pi\u00F9 dove le note sono pi\u00F9 vicine di una croma */
@@ -7236,11 +7322,11 @@ function soloRowSVG(solo, prog, b0, b1, showDeg) {
     const wide = [], bn = pcsN.filter(n => n.e >= k * E && n.e < (k + 1) * E);
     bn.forEach(n => { if (n.len < 1) { const add = MING - n.len * DX; if (add > 0) wide.push({ e: n.e + n.len - 0.01, w: add }); } });
     wideAt.push(wide);
-    accAt.push(list); bxs.push(cursor); const w = E * DX + PADL + 8 + list.length * ACW + wide.reduce((a, x) => a + x.w, 0); bws.push(w); cursor += w;
+    accAt.push(list); bxs.push(cursor + SW(k)); cursor += SW(k); const w = EL(k) * DX + PADL + 8 + list.length * ACW + wide.reduce((a, x) => a + x.w, 0); bws.push(w); cursor += w;
   } };
   measure();
   const U = soloPhone() ? (Math.min(innerWidth, 699) - 32) / SOLO_ZOOM : 0;
-  if (U) for (let q = 0; q < 3; q++) { const nb = b1 - b0, d = Math.max(12.2, Math.min(nb < 2 ? 27 : 17, DX + (U - 2 - cursor) / (E * nb))); if (Math.abs(d - DX) < 0.02) break; DX = d; measure(); }
+  if (U) for (let q = 0; q < 3; q++) { const nb = b1 - b0; let ne = 0; for (let k = b0; k < b1; k++) ne += EL(k); const d = Math.max(12.2, Math.min(nb < 2 ? 27 : 17, DX + (U - 2 - cursor) / ne)); if (Math.abs(d - DX) < 0.02) break; DX = d; measure(); }
   const W = cursor + 2, LAB = U ? 13 : 12;
   let g = '', top = 0, bot = 62;
   const comp = prog.meter.id === '6/8';
@@ -7252,6 +7338,7 @@ function soloRowSVG(solo, prog, b0, b1, showDeg) {
     const bx = bxs[k - b0], barW = bws[k - b0], base = k * E, accs = accAt[k - b0], wide = wideAt[k - b0];
     const xOf = e => bx + PADL + (e - base) * DX + 5 + ACW * accs.filter(a => a <= e).length + wide.reduce((a, x) => a + (x.e <= e ? x.w : 0), 0);
     g += '<line class="bl" x1="' + (bx + barW - 2) + '" x2="' + (bx + barW - 2) + '" y1="20" y2="52"/>';
+    if (SG[k]) { const [u, v] = SG[k].split('/'); g += '<text class="tsig" x="' + (bx - 7) + '" y="35" text-anchor="middle">' + u + '</text><text class="tsig" x="' + (bx - 7) + '" y="51" text-anchor="middle">' + v + '</text>'; }
     const nts = pcsN.filter(n => n.e >= base && n.e < base + E);
     const seen = {};
     const yOf = n => 52 - (n.octave * 7 + n.letter - 30) * 4;
@@ -7307,7 +7394,7 @@ function soloRowSVG(solo, prog, b0, b1, showDeg) {
       }
     });
     /* pause */
-    if (!nts.length) g += soloRest(4, bx + PADL + (E * DX) / 2);
+    if (!nts.length) g += soloRest(4, bx + PADL + (EL(k) * DX) / 2);
     else {
       let p = base;
       const fill = until => {
@@ -7318,7 +7405,7 @@ function soloRowSVG(solo, prog, b0, b1, showDeg) {
         }
       };
       nts.forEach(n => { fill(n.e); p = Math.round((n.e + n.len) * 6) / 6; });
-      fill(base + E);
+      fill(base + EL(k));
     }
   }
   prog.chords.forEach(c => {
@@ -7953,9 +8040,9 @@ function anModelFromSolo(wr) {
   for (let b = 0; b < so.nb; b++) {
     const bb = b % nbOne, ch = [];
     pr.chords.forEach((c, ci) => { if (Math.floor(c.start / pr.bpb + 1e-6) === bb) ch.push({ ci, t: c.start - bb * pr.bpb, pc: c.rootPc, q: c.q, name: c.rootName }); });
-    bars.push({ chords: ch, notes: [] });
+    bars.push({ chords: ch, notes: [], len: lenAt(pr, bb) });
   }
-  (wr ? writtenSolo(so, pr, wr) : so).notes.forEach(n => { const b = Math.floor(n.e / E); if (bars[b]) bars[b].notes.push({ k: n.pci != null ? n.pci : n.ci, sp: { letter: n.letter, acc: n.acc }, t: (n.e - b * E) / 2, d: n.len / 2, midi: n.midi + (wr || 0), tie: n.tie }); });
+  (wr ? writtenSolo(so, pr, wr) : so).notes.forEach(n => { const b = Math.floor(n.e / E); if (bars[b]) bars[b].notes.push({ k: n.pci != null ? n.pci : n.ci, sp: { letter: n.letter, acc: n.acc }, t: (n.e - b * E) / 2, d: pr.at ? toTime(pr, (n.e + n.len) / 2) - toTime(pr, n.e / 2) : n.len / 2, midi: n.midi + (wr || 0), tie: n.tie }); });
   return { bpb: pr.bpb, bars };
 }
 /* sigle d'accordo scritte come testo libero (per esempio con Ctrl+T in MuseScore) */
@@ -8117,12 +8204,12 @@ function fKeys() {
   const m = state.anModel; if (!m || !state.anSel) return null;
   const a = state.anSel.a, b = state.anSel.b, bars = m.bars.slice(a, b + 1), bpb = m.bpb;
   const first = bars.flatMap(x => x.chords)[0], base = first ? first.pc : 0;
-  const notes = [], chords = [];
-  bars.forEach((bar, i) => { bar.notes.forEach(n => notes.push({ t: i * bpb + n.t, d: n.d, m: n.midi })); bar.chords.forEach(c => chords.push({ t: i * bpb + c.t, pc: c.pc, q: c.q })); });
+  const notes = [], chords = [], at = [0]; bars.forEach((x, i) => at.push(at[i] + (x.len || bpb)));
+  bars.forEach((bar, i) => { bar.notes.forEach(n => notes.push({ t: at[i] + n.t, d: n.d, m: n.midi })); bar.chords.forEach(c => chords.push({ t: at[i] + c.t, pc: c.pc, q: c.q })); });
   chords.sort((x, y) => x.t - y.t); notes.sort((x, y) => x.t - y.t);
   const ord = $('fordr').value, shifts = [];
   for (let k = 0; k < 12; k++) { let s = ord === 'q' ? (5 * k) % 12 : k; if (s > 6) s -= 12; shifts.push(s); }
-  return { notes, chords, bpb, L: bars.length, base, shifts, a, b };
+  return { notes, chords, bpb, at, T: at[bars.length], L: bars.length, base, shifts, a, b };
 }
 function fShow() {
   const sec = $('anform'); if (!sec) return;
@@ -8161,27 +8248,27 @@ function fPlay() {
   const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 4; comp.knee.value = 12; comp.attack.value = 0.005; comp.release.value = 0.2;
   master.connect(comp); comp.connect(ctx.destination);
   const sbus = ctx.createGain(); sbus.gain.value = soloVol(); sbus.connect(master);
-  const spb = 60 / state.bpm, bar = K.bpb * spb, pre = K.bpb * spb, t0 = ctx.currentTime + 0.15 + pre, click = $('fclick').checked, withCh = $('fchord').checked;
+  const spb = 60 / state.bpm, one = K.T * spb, pre = K.bpb * spb, t0 = ctx.currentTime + 0.15 + pre, click = $('fclick').checked, withCh = $('fchord').checked;
   for (let k = 0; k < Math.ceil(K.bpb); k++) drumHit(ctx, master, t0 - pre + k * spb, 37, k === 0 ? 118 : 90);
   K.shifts.forEach((s, k) => {
-    const kb = t0 + k * K.L * bar;
-    if (click) for (let q = 0; q < K.L * Math.ceil(K.bpb); q++) drumHit(ctx, master, kb + q * spb, 37, q % Math.ceil(K.bpb) === 0 ? 70 : 40);
+    const kb = t0 + k * one;
+    if (click) for (let i = 0; i < K.L; i++) for (let q = 0; q < K.at[i + 1] - K.at[i] - 0.01; q++) drumHit(ctx, master, kb + (K.at[i] + q) * spb, 37, q === 0 ? 70 : 40);
     K.notes.forEach(n => leadNote(ctx, sbus, kb + n.t * spb, Math.max(0.1, n.d * spb * 0.94), n.m + s, 92));
     if (withCh) K.chords.forEach((c, ci) => {
-      const end = ci + 1 < K.chords.length ? K.chords[ci + 1].t : K.L * K.bpb, w = kb + c.t * spb, dur = (end - c.t) * spb * 0.95, rp = (c.pc + s + 120) % 12, ct = (Q[c.q] ? Q[c.q].bass : [0, 4, 7, 10]);
+      const end = ci + 1 < K.chords.length ? K.chords[ci + 1].t : K.T, w = kb + c.t * spb, dur = (end - c.t) * spb * 0.95, rp = (c.pc + s + 120) % 12, ct = (Q[c.q] ? Q[c.q].bass : [0, 4, 7, 10]);
       bassNote(ctx, master, w, Math.min(dur, spb * 2), 36 + rp, 80);
       [ct[1], ct[3], ct[2]].forEach(off => { if (off === undefined) return; let m = 54 + (((rp + off) - 54) % 12 + 12) % 12; pianoNote(ctx, master, w, dur, m, 62); });
     });
   });
-  const total = 12 * K.L * bar;
-  fSess = { ctx, master, comp, sbus, t0, L: K.L, bar, total, raf: 0, to: 0 };
+  const total = 12 * one;
+  fSess = { ctx, master, comp, sbus, t0, L: K.L, total, raf: 0, to: 0 };
   $('fplay').classList.add('on'); $('fstop').disabled = false;
   const tick = () => {
     if (!fSess) return;
     const el = ctx.currentTime - t0;
     if (el < 0) { $('fnow').textContent = 'Conteggio\u2026'; }
     else {
-      const k = Math.min(11, Math.floor(el / (K.L * bar)));
+      const k = Math.min(11, Math.floor(el / one));
       document.querySelectorAll('.frow').forEach(e => e.classList.toggle('now', +e.dataset.k === k));
       $('fnow').textContent = 'Tonalit\u00E0 ' + (k + 1) + ' di 12';
     }
@@ -8286,7 +8373,7 @@ function recEnded(s) {
   setTimeout(() => { recClean(J); recBuild(J); }, 180);
 }
 async function recBuild(J) {
-  const len = Math.ceil(J.sr * (J.N * J.nbars * J.prog.bpb * J.spb + REC_LEAD + 1.2)), x = new Float32Array(len), dev = J.outLat + J.inLat; let peak = 0, end = 0;
+  const len = Math.ceil(J.sr * (J.N * J.prog.beatsTotal * J.spb + REC_LEAD + 1.2)), x = new Float32Array(len), dev = J.outLat + J.inLat; let peak = 0, end = 0;
   J.chunks.forEach(c => { const p = Math.round((c.t - J.t0 - dev + REC_LEAD) * J.sr); for (let i = Math.max(0, -p); i < c.d.length && p + i < len; i++) { x[p + i] = c.d[i]; const a = Math.abs(c.d[i]); if (a > peak) peak = a; } end = Math.max(end, p + c.d.length); });
   J.chunks = [];
   if (peak < 0.004) { recJob = null; recSay('Non ho sentito quasi niente: avvicina il microfono allo strumento e riprova.', true); return; }
@@ -8303,10 +8390,10 @@ async function recBuild(J) {
 /* ritmo e spartito. auto = cerca da solo il ritardo tra base e registrazione */
 function recWrite(A, auto) {
   const off = REC_LEAD + A.lat, ns = A.found.notes.map(n => ({ a: n.a - off, b: n.b - off, midi: n.midi, db: n.db })).filter(n => n.b > 0.03 && n.a > -0.36 * A.spb);
-  const p = state.audio, R = trRhythm(ns, A.spb, isSwing(p), swingR(60 / A.spb), A.N * p.nbars * p.bpb * 2, auto ? (recCal ? 0.09 : [-0.06, 0.26, 0.05]) : 0.015);   /* la prima volta il ritardo di cuffie e microfono non si conosce: si cerca piu' lontano */
+  const p = state.audio, R = trRhythm(ns, A.spb, isSwing(p), swingR(60 / A.spb), A.N * p.beatsTotal * 2, auto ? (recCal ? 0.09 : [-0.06, 0.26, 0.05]) : 0.015);   /* la prima volta il ritardo di cuffie e microfono non si conosce: si cerca piu' lontano */
   if (!R.notes.length) { recSay('Non ho riconosciuto note. Prova a suonare pi\u00F9 vicino al microfono, una nota alla volta e con le cuffie.', true); return; }
   if (auto) { A.lat = Math.max(-0.2, Math.min(0.5, A.lat + R.shift)); if (R.notes.length >= 12) { recCal = true; recLat = Math.round(A.lat * 1000); try { localStorage.setItem('changes-reclat', String(recLat)); } catch (e) { /* ok */ } } }
-  const rec = { N: A.N, n: recPack(R.notes) };
+  const rec = { N: A.N, n: recPack(recGrid(p, R.notes)) };
   if (auto) {
     const had = state.soloOn, r = histNew(), h = r.h;
     if (r.fresh && had) h.list.push({ b: state.soloBump, m: state.soloMot, k: state.soloTaste, r: state.soloRec, p: state.soloPatch, n: ++h.cnt });
@@ -8443,7 +8530,7 @@ document.addEventListener('click', e => {
   let best = null, bd = 12; st.querySelectorAll('ellipse[data-m]').forEach(n => { const r = n.getBoundingClientRect(), d = Math.hypot(r.left + r.width / 2 - e.clientX, r.top + r.height / 2 - e.clientY); if (d < bd) { bd = d; best = n; } });
   if (best) { note(best.dataset.c, +best.dataset.m); return; }
   const h = t.closest('[data-solobar]'); if (!h) return;   /* battuta: l'accordo sotto il dito */
-  const r = h.getBoundingClientRect(), at = (+h.dataset.solobar + Math.max(0, Math.min(0.98, (e.clientX - r.left) / r.width))) * state.audio.bpb, i = state.audio.chords.findIndex(c => at >= c.start && at < c.start + c.beats);
+  const r = h.getBoundingClientRect(), hb = +h.dataset.solobar, at = hb * state.audio.bpb + Math.max(0, Math.min(0.98, (e.clientX - r.left) / r.width)) * lenAt(state.audio, hb), i = state.audio.chords.findIndex(c => at >= c.start && at < c.start + c.beats);
   if (i >= 0) kbPick(i, cn);
 }, true);
 {
@@ -8756,7 +8843,7 @@ function suRows(prog, cols) {
 function suCell(b, r, view) {
   const base = state.prog, chs = base.chords.map((c, i) => ({ c, i })).filter(x => x.c.bar === b), k = b - r.a, w = r.b - r.a;
   const cor = view === 'b' ? (r.first && k === 0 ? ' ctl' : '') + (r.first && k === w - 1 ? ' ctr' : '') + (r.last && k === 0 ? ' cbl' : '') + (r.last && k === w - 1 ? ' cbr' : '') : '';
-  return '<div class="su-b c' + r.c + (chs.length > 1 ? ' two' : '') + (chs.length > 2 ? ' many' : '') + (k ? ' sbr' : '') + cor + '" data-b="' + b + '">' + (view === 'b' && k === 0 && r.label ? '<span class="su-sec">' + esc(r.label) + '</span>' : '') +
+  const sg = sigMarks(state.spec)[b]; return '<div class="su-b c' + r.c + (sg ? ' sgn' : '') + (chs.length > 1 ? ' two' : '') + (chs.length > 2 ? ' many' : '') + (k ? ' sbr' : '') + cor + '" data-b="' + b + '">' + (view === 'b' && k === 0 && r.label ? '<span class="su-sec">' + esc(r.label) + '</span>' : '') + (sg ? '<span class="su-sg">' + sg + '</span>' : '') +
     chs.map(({ i }) => { const y = suSym(i); return '<button type="button" class="su-c' + y.cls + '" data-t="' + esc(y.t) + '" data-i="' + i + '"><span class="sym">' + symHTML(y.v) + '</span></button>'; }).join('') + '</div>';
 }
 const suCells = r => { let h = ''; for (let b = r.a; b < r.b; b++) h += suCell(b, r, SU.view); return h; };
@@ -8764,7 +8851,7 @@ const suKeyName = pc => nice(KEYS[state.spec.mode].find(k => k[1] === pc)[0]) + 
 function suHead(pc) {                                                                    /* titolo e riga sotto, con la tonalita' del giro che si suona */
   const p = state.prog, sp = state.spec, song = sp.song, kn = suKeyName(pc); SU.hk = pc;
   $('suona').classList.toggle('song', !!song); $('su-key').toggleAttribute('data-notr', !!song); $('su-key').textContent = song ? sp.formName : kn;
-  $('su-desc').textContent = (song ? kn : STYLES[sp.style].name) + ' \u00B7 ' + p.nbars + (p.nbars === 1 ? ' battuta' : ' battute') + (sp.meter !== '4/4' ? ' \u00B7 ' + sp.meter : sp.style === 'dodici' && song ? ' \u00B7 12/8' : '');
+  $('su-desc').textContent = (song ? kn : STYLES[sp.style].name) + ' \u00B7 ' + p.nbars + (p.nbars === 1 ? ' battuta' : ' battute') + (hasShort(sp) ? '' : sp.meter !== '4/4' ? ' \u00B7 ' + sp.meter : sp.style === 'dodici' && song ? ' \u00B7 12/8' : '');
 }
 function suDraw(prog) {
   if (!suReady || !SU.on || !prog) return;
@@ -9155,7 +9242,7 @@ function irPlay(x) {
   $('style').value = st.style; $('key').value = String(pc); $('meter').value = s.meter; $('mode').value = mode;
   state.bpm = st.bpm; $('bpm').value = String(st.bpm); $('bpmout').textContent = st.bpm + ' bpm'; IRL.cur = x;
   setSpec({
-    v: 1, keyPc: pc, ok: pc, mode, meter: s.meter, bars: u.bars.map(b => b.chords.map(c => Object.assign({ deg: mod(c.pc - pc, 12), q: c.q, beats: c.beats, tags: [] }, c.bs ? { bs: c.bs } : {}))), sections: irealSections(u),
+    v: 1, keyPc: pc, ok: pc, mode, meter: s.meter, bars: u.bars.map(b => b.chords.map(c => Object.assign({ deg: mod(c.pc - pc, 12), q: c.q, beats: c.beats, tags: [] }, c.bs ? { bs: c.bs } : {}))), bl: irShort(u, s.meter), sections: irealSections(u),
     formName: irTitle(x.t).slice(0, 80), song: [irAuthor(x.c).slice(0, 60), x.s.slice(0, 30), s.other || ''], form: 'free', style: st.style, level: levelValue(), vox: $('vox').value, hr: 'normal',
     seed: Math.floor(Math.random() * 2147483647), bv: 2, locks: []
   }, { restart: true });
@@ -9363,7 +9450,7 @@ function stOpen(i, k, t) {                                                      
 }
 /* ---------- Accordi: le quattro battute dove si e', e tutta la griglia quando serve (scelta C di Riccardo) ---------- */
 const stCol = bar => { const r = SU.rows.find(x => bar >= x.a && bar < x.b); return r ? 'c' + r.c : 'c0'; };
-const stCell = (b, cls) => { const p = state.prog, sec = sectionAt(p, b); return '<button type="button" class="bgc ' + stCol(b) + (cls || '') + '" data-b="' + b + '">' + (sec ? '<i>' + esc(sec.label) + '</i>' : '') + p.chords.map((c, i) => (c.bar === b ? '<span class="sym" data-i="' + i + '">' + symHTML(c) + '</span>' : '')).join('') + '</button>'; };
+const stCell = (b, cls) => { const p = state.prog, sec = sectionAt(p, b); return '<button type="button" class="bgc ' + stCol(b) + (cls || '') + '" data-b="' + b + '">' + (sec ? '<i>' + esc(sec.label) + '</i>' : '') + (sigMarks(p.spec)[b] ? '<u class="sgm">' + sigMarks(p.spec)[b] + '</u>' : '') + p.chords.map((c, i) => (c.bar === b ? '<span class="sym" data-i="' + i + '">' + symHTML(c) + '</span>' : '')).join('') + '</button>'; };
 /* tutte le righe sono nella pagina; quelle che non servono sono chiuse, cosi' la griglia si apre e si richiude con un movimento solo */
 function stStrip() {
   const box = $('asg'), R = SU.rows, few = R.length <= 3; ST.row = -1; if (few) ST.gr = false; box.classList.toggle('few', few); $('asall').hidden = few;
